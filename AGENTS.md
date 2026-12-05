@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## NoteIQ migration
+- The NoteIQ UI is a prebuilt Next.js static export in public/ (no frontend source was provided); `/` serves src/static/noteiq.html verbatim via a server GET handler. Why: rebuilding from minified bundles would lose fidelity.
+- `/api/study` (src/routes/api/study.ts + src/lib/study.server.ts) keeps the original prompts, schemas and repair logic, calling Gemini through the Lovable AI Gateway. Why: no user-supplied Google key needed.
