@@ -33,12 +33,21 @@ const photoMarkupSchema = z.object({
   comments: z.array(z.object({ label: S, text: S, color: z.enum(["blue", "green", "orange", "pink"]) })).length(4),
   summary: z.array(S).length(5),
 });
-const trfSchema = z.object({
-  vocabulary: z.array(S).length(2),
-  know: z.array(S).length(2),
-  steps: z.array(z.object({ work: S, description: S })).min(3).max(4),
-  confusion: S,
-  tutorial: S,
+const focusNoteSchema = z.object({
+  question: S,
+  highLevelQuestions: z.array(S).length(3),
+  sections: z.array(z.object({
+    heading: S, body: S, icon: z.enum(ICONS), interaction: S,
+    page: z.number().int().min(1),
+    x: z.number().min(0).max(90), y: z.number().min(0).max(90),
+    w: z.number().min(5).max(100), h: z.number().min(3).max(80),
+    added: z.boolean(),
+  })).length(5).refine((sections) => new Set(sections.map((section) => section.icon)).size === 5, {
+    message: "Focus Notes require five different Depth & Complexity icons.",
+  }),
+  comments: z.array(z.object({ label: S, text: S, color: z.enum(["blue", "green", "orange", "pink"]) })).length(5),
+  summary: z.array(S).length(5),
+  application: S,
 });
 // Loose copy: models sometimes return pixel coordinates instead of percentages,
 // so we validate loosely here, repair the geometry, then strict-validate.
@@ -142,17 +151,19 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
           + 'summary: exactly 5 short, distinct reflection sentences based on the notes. '
           + 'Do not create a Cornell page or a typed Focus Note; this mode annotates the original source pages. Use only the uploaded photos, never invent text. Return coordinates as percentages (x/y 0–90, w 5–100, h 3–80), and set added=true only for genuinely useful information beyond the photos.',
       };
-    case 'trf':
+    case 'focus-note':
       return {
-        schema: trfSchema,
-        prompt: `Create an AVID Tutorial Request Form for class "${d.subject}", topic "${d.topic}". `
-          + `Initial question: "${d.initial || ''}". Point of confusion: "${d.stuck || ''}". `
-          + 'vocabulary: exactly 2 key terms with definitions. '
-          + 'know: exactly 2 sentences about the question, each starting "I know that I need to...". '
-          + 'steps: exactly 3 or 4 concise numbered steps leading up to the Point of Confusion; each has work (the real math/work from the photos on the left) and description (one short sentence on what I did and why on the right). Keep the work readable and stop at the Point of Confusion. '
-          + 'confusion: explain the Point of Confusion (required). '
-          + 'tutorial: a tutorial question in the form "By using [formula or method], how do you figure out [what I\'m stuck on]?" — it must be different from the initial question. '
-          + 'Stop at the Point of Confusion. Base on the photos, use [unclear] for unreadable writing, and format math properly.',
+        schema: focusNoteSchema,
+        prompt: `Create a complete AVID Focus Note for class "${d.subject}", topic "${d.topic}", using only the uploaded photos. `
+          + 'Follow all five phases of the AVID Focused Note-Taking Process so the result is ready for full points. '
+          + 'TAKING NOTES: question is one essential question; sections contain accurate, organized notes with the important vocabulary, details and explanations from the source. Each section body must use 3–5 concise bullet points and cover all relevant visible detail without padding or inventing information. '
+          + 'PROCESSING NOTES: each section interaction gives a specific revision action such as underlining, highlighting, circling, chunking, questioning, adding or deleting; comments identify important ideas and evaluate the notes. '
+          + 'CONNECTING THINKING: highLevelQuestions contains exactly 3 higher-level questions; section interactions and comments make meaningful connections and identify gaps or confusion. '
+          + 'SUMMARIZING AND REFLECTING ON LEARNING: summary contains exactly 5 complete sentences that synthesize the whole lesson and reflect on its meaning and importance. '
+          + 'APPLYING LEARNING: application gives one specific, useful way to revisit or use these notes to demonstrate or apply what was learned. '
+          + 'Use exactly 5 sections and exactly 5 different Depth & Complexity icons, choosing the five most relevant to this lesson. Every section must include substantive notes and a meaningful interaction. '
+          + 'Give each section a relevant source page and percentage bounding box (x/y 0–90, w 5–100, h 3–80) around related writing when visible. '
+          + 'Write exactly 5 margin comments, one per section. Use [unclear] for unreadable writing and set added=true only for useful information added beyond the photos. Do not create a TRF.',
       };
     case 'rewrite':
       return {
