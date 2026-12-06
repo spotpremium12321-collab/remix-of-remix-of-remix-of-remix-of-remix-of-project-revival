@@ -6,9 +6,9 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "NoteIQ — Student workspace" },
-      { name: "description", content: "Turn class notes into five-phase Focus Notes, Photo Markups, and personal study materials." },
+      { name: "description", content: "Create colorful Focus Notes, Photo Focus Notes, and TRF study drafts from class notes." },
       { property: "og:title", content: "NoteIQ — Student workspace" },
-      { property: "og:description", content: "Create complete Focus Notes with Depth & Complexity icons, Photo Markups, and study tools." },
+      { property: "og:description", content: "Organize class notes with inline thinking icons, highlighted Focus Notes, and TRF study drafts." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

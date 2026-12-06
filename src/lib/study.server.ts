@@ -119,7 +119,11 @@ const trfSchema = z.object({
   source: S.endsWith(" note"),
   question: S,
   vocabulary: z.array(S).length(2),
-  know: z.tuple([S.regex(/^I know\b/), S.regex(/^I also know that\b/)]),
+  // Gemini supports homogeneous arrays, not JSON Schema tuple-style items arrays.
+  know: z.array(S).length(2).refine(
+    (lines) => /^I know\b/.test(lines[0] ?? '') && /^I also know that\b/.test(lines[1] ?? ''),
+    'Use the requested I know / I also know that prefixes.',
+  ),
   steps: z.array(z.object({ work: S, description: S.max(140) })).length(3),
   confusion: S,
   tutorial: S,
@@ -178,7 +182,7 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
         prompt: `Prepare an editable TRF STUDY DRAFT for class "${d.subject}", topic "${d.topic}" from the uploaded photos. `
           + `Visible questions: ${JSON.stringify(d.questions || [])}. Student's selected initial question: ${d.initial || ''}. Student's stated confusion: ${d.stuck || ''}. `
           + 'topic: exactly one or two words (e.g. Optimization). initial: choose the easiest question actually present in the source, unless the student selected one. If there is no visible question, write [unclear] and ask the student to supply one; do not invent a source question. source: the exact class name followed by " note". question: an essential question about the lesson. '
-          + 'vocabulary: exactly two strings, each a relevant academic word followed by its definition. know: exactly two factual statements, first starting "I know", second "I also know that". These are suggested statements for student review, not claims of personal participation. '
+          + 'vocabulary: exactly two strings, each a relevant academic word followed by its definition. know: exactly two factual statements, first starting "I know", second "I also know that". Use plain-language sentences for know, vocabulary, and descriptions; keep LaTeX equations only in steps.work. These are suggested statements for student review, not claims of personal participation. '
           + 'steps: exactly three short corresponding work/description pairs. For math/chemistry show correctly solved equations in work, with proper LaTeX inside $...$ for fractions, exponents, subscripts and units, never computer-style raw syntax. For conceptual lessons give concrete reasoning or a diagram description grounded in the notes. description is a short general step, max 140 characters. Double-check calculations; never invent numerical givens. '
           + 'confusion: preserve the student\'s stated confusion if provided; otherwise suggest a gap to REVIEW, not an invented personal experience. tutorial: a question based on that confusion, different from the initial question. The interface adds ! and ? arrows pointing to the work and puts three short steps on its right. '
           + 'Do not assign scores, check tutorial participation boxes, claim a tutorial happened, or imitate handwriting. Use [unclear] when missing evidence prevents completion.',

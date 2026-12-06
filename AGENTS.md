@@ -35,3 +35,4 @@ use the editor.
 - Document rendering helpers live inside the migrated UI chunk; update the static HTML labels and CSS alongside it to keep hydration and exports consistent.
 - TRF generation returns a study draft with rubric-constrained fields; scores and tutorial participation remain unfilled because they require observed classroom activity.
 - Render TRF math with the bundled KaTeX and capture it as a typeset image in the browser; do not generate fake handwritten evidence.
+- AI output schemas use homogeneous arrays with local validation for position-specific rules, because Gemini rejects tuple-style JSON Schema items arrays.
