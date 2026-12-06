@@ -14,8 +14,22 @@ const S = z.string().min(1);
 const noteProse = S.refine((text) => !/<\/?sub\b/i.test(text) && !/[δΔ]/.test(text), {
   message: 'Use plain note prose without subscript markup or delta symbols.',
 });
+const sentenceCount = (text: string) => (text.replace(/<[^>]+>/g, ' ').match(/[.!?](?:\s|$)/g) || []).length;
 const highlightedProse = noteProse.refine((text) => (text.match(/<mark\b/gi) || []).length >= 2, {
   message: 'Highlight at least two important phrases in each lesson note.',
+});
+const lessonNoteProse = highlightedProse.refine((text) => sentenceCount(text) === 3, {
+  message: 'Use exactly three sentences in each numbered lesson note.',
+});
+const focusBody = noteProse.refine((text) => {
+  const bullets = text.match(/<li\b[^>]*>[\s\S]*?<\/li>/gi) || [];
+  return bullets.length >= 3 && bullets.length <= 5
+    && bullets.every((bullet) => (bullet.match(/<mark\b/gi) || []).length >= 2);
+}, {
+  message: 'Use three to five bullets with at least two highlighted phrases in every bullet.',
+});
+const iconExplanation = noteProse.refine((text) => sentenceCount(text) >= 1 && sentenceCount(text) <= 2, {
+  message: 'Explain each icon in one or two sentences.',
 });
 const summarySchema = z.array(noteProse).length(5).refine(
   (lines) => /^I learned that\b/.test(lines[3] ?? '') && /^I also learned that\b/.test(lines[4] ?? ''),
@@ -32,9 +46,9 @@ const detectSchema = z.object({
 const photoMarkupSchema = z.object({
   question: noteProse,
   highLevelQuestions: z.array(noteProse).length(3),
-  lessonNotes: z.array(z.object({ heading: S, body: highlightedProse })).length(4),
+  lessonNotes: z.array(z.object({ heading: S, body: lessonNoteProse })).length(4),
   sections: z.array(z.object({
-    heading: S, body: S, icon: z.enum(ICONS), interaction: noteProse,
+    heading: S, body: S, icon: z.enum(ICONS), interaction: iconExplanation,
     page: z.number().int().min(1),
     x: z.number().min(0).max(90), y: z.number().min(0).max(90),
     w: z.number().min(5).max(100), h: z.number().min(3).max(80),
@@ -47,7 +61,7 @@ const focusNoteSchema = z.object({
   question: noteProse,
   highLevelQuestions: z.array(noteProse).length(3),
   sections: z.array(z.object({
-    heading: S, body: highlightedProse, icon: z.enum(ICONS), interaction: noteProse,
+    heading: S, body: focusBody, icon: z.enum(ICONS), interaction: iconExplanation,
     page: z.number().int().min(1),
     x: z.number().min(0).max(90), y: z.number().min(0).max(90),
     w: z.number().min(5).max(100), h: z.number().min(3).max(80),
@@ -57,16 +71,15 @@ const focusNoteSchema = z.object({
   }),
   comments: z.array(z.object({ label: S, text: S, color: z.enum(["blue", "green", "orange", "pink"]) })).length(5),
   summary: summarySchema,
-  application: S.optional(),
 });
 // Loose copy: models sometimes return pixel coordinates instead of percentages,
 // so we validate loosely here, repair the geometry, then strict-validate.
 const photoMarkupLooseSchema = z.object({
   question: noteProse,
   highLevelQuestions: z.array(noteProse).length(3),
-  lessonNotes: z.array(z.object({ heading: S, body: highlightedProse })).length(4),
+  lessonNotes: z.array(z.object({ heading: S, body: lessonNoteProse })).length(4),
   sections: z.array(z.object({
-    heading: S, body: S, icon: z.enum(ICONS), interaction: noteProse,
+    heading: S, body: S, icon: z.enum(ICONS), interaction: iconExplanation,
     page: z.number(), x: z.number(), y: z.number(), w: z.number(), h: z.number(),
     added: z.boolean(),
   })).min(4).max(6).refine((sections) => new Set(sections.map((section) => section.icon)).size === sections.length),
