@@ -36,3 +36,5 @@ use the editor.
 - TRF generation returns a study draft with rubric-constrained fields; scores and tutorial participation remain unfilled because they require observed classroom activity.
 - Render TRF math with the bundled KaTeX and capture it as a typeset image in the browser; do not generate fake handwritten evidence.
 - AI output schemas use homogeneous arrays with local validation for position-specific rules, because Gemini rejects tuple-style JSON Schema items arrays.
+- Photo Focus Note output separates icon explanations from lesson parts so their independent counts and layout remain enforceable.
+- TRF Word export embeds the rendered form pages to preserve rubric borders and math placement exactly.

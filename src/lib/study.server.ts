@@ -8,9 +8,7 @@ export type Spec = { schema: z.ZodType; prompt: string; repair?: (o: any) => unk
 
 // ---- Exact schemas the NoteIQ front-end validates against ----
 const ICONS = [
-  'Language of the Discipline', 'Details', 'Patterns', 'Unanswered Questions',
-  'Rules', 'Ethics', 'Trends', 'Big Idea', 'Over Time', 'Multiple Perspectives',
-  'Across Disciplines',
+  'Details', 'Patterns', 'Unanswered Questions', 'Rules', 'Trends', 'Big Idea',
 ] as const;
 const S = z.string().min(1);
 
@@ -23,13 +21,15 @@ const detectSchema = z.object({
 });
 const photoMarkupSchema = z.object({
   question: S,
+  highLevelQuestions: z.array(S).length(3),
+  lessonNotes: z.array(z.object({ heading: S, body: S })).min(4).max(5),
   sections: z.array(z.object({
     heading: S, body: S, icon: z.enum(ICONS), interaction: S,
     page: z.number().int().min(1),
     x: z.number().min(0).max(90), y: z.number().min(0).max(90),
     w: z.number().min(5).max(100), h: z.number().min(3).max(80),
     added: z.boolean(),
-  })).length(3),
+  })).min(4).max(6).refine((sections) => new Set(sections.map((section) => section.icon)).size === sections.length),
   comments: z.array(z.object({ label: S, text: S, color: z.enum(["blue", "green", "orange", "pink"]) })).length(4),
   summary: z.array(S).length(5),
 });
@@ -42,8 +42,8 @@ const focusNoteSchema = z.object({
     x: z.number().min(0).max(90), y: z.number().min(0).max(90),
     w: z.number().min(5).max(100), h: z.number().min(3).max(80),
     added: z.boolean(),
-  })).length(5).refine((sections) => new Set(sections.map((section) => section.icon)).size === 5, {
-    message: "Focus Notes require five different Depth & Complexity icons.",
+  })).min(4).max(6).refine((sections) => new Set(sections.map((section) => section.icon)).size === sections.length, {
+    message: "Focus Notes require four to six different allowed icons.",
   }),
   comments: z.array(z.object({ label: S, text: S, color: z.enum(["blue", "green", "orange", "pink"]) })).length(5),
   summary: z.array(S).length(5),
@@ -53,11 +53,13 @@ const focusNoteSchema = z.object({
 // so we validate loosely here, repair the geometry, then strict-validate.
 const photoMarkupLooseSchema = z.object({
   question: S,
+  highLevelQuestions: z.array(S).length(3),
+  lessonNotes: z.array(z.object({ heading: S, body: S })).min(4).max(5),
   sections: z.array(z.object({
     heading: S, body: S, icon: z.enum(ICONS), interaction: S,
     page: z.number(), x: z.number(), y: z.number(), w: z.number(), h: z.number(),
     added: z.boolean(),
-  })).length(3),
+  })).min(4).max(6).refine((sections) => new Set(sections.map((section) => section.icon)).size === sections.length),
   comments: z.array(z.object({ label: S, text: S, color: z.enum(["blue", "green", "orange", "pink"]) })).length(4),
   summary: z.array(S),
 });
@@ -110,7 +112,10 @@ export function repairPhotoMarkup(o: any) {
     const sentence = fill[index++ % fill.length] ?? '';
     if (!summary.includes(sentence)) summary.push(sentence);
   }
-  return { question: compact(o.question, 180), sections, comments, summary };
+  return { question: compact(o.question, 180), sections, comments, summary,
+    highLevelQuestions: o.highLevelQuestions,
+    lessonNotes: o.lessonNotes.map((part: any) => ({ heading: compact(part.heading, 56), body: compact(part.body, 2400) })),
+  };
 }
 
 const trfSchema = z.object({
@@ -162,7 +167,8 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
         strict: photoMarkupSchema,
         prompt: `Create a Photo Focus Note from the uploaded notes for class "${d.subject}", topic "${d.topic}". `
           + 'question: a concise essential question. For a gas production lab using vinegar and tablets, use exactly: How is the volume of gas produced in a vinegar and tablet reaction systematically tested and measured? '
-          + 'sections: exactly 3 source regions, each with a short heading, icon, and 2–4 useful concise bullet points in body that explain the visible lesson (not just instructions to look at the picture). interaction must describe WHERE the relevant detail appears, e.g. top left diagram or bottom right balloon, then explain its significance. These location descriptions replace drawn outlines. '
+          + 'sections: 4–6 distinct icons chosen only from Details, Big Idea, Patterns, Unanswered Questions, Rules and Trends. Each has a short heading, body and interaction describing WHERE it appears in the uploaded pictures and its significance. These are plain numbered icon explanations, separate from lessonNotes. '
+          + 'lessonNotes: 4–5 different important lesson parts, each with a heading and body containing 2–4 source-grounded bullet points. Include the actual learned information, not picture-viewing instructions. highLevelQuestions: exactly 3 higher-level questions. '
           + 'Use <ul><li>...</li></ul> for notes and <mark data-color="yellow|green|blue|pink|orange">...</mark> to highlight an important phrase in EACH section. comments: 4 brief source-grounded observations. summary: 5 distinct short sentences. '
           + 'Use only visible content; write [unclear] rather than guessing. Keep valid percentage coordinates for compatibility, but no outlines will be displayed. Set added=true for added information.',
       };
@@ -171,8 +177,8 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
         schema: focusNoteSchema,
         prompt: `Create a Focus Note for class "${d.subject}", topic "${d.topic}", based only on the uploaded photos. `
           + 'question: one essential question. For a gas production lab using vinegar and tablets, use exactly: How is the volume of gas produced in a vinegar and tablet reaction systematically tested and measured? '
-          + 'sections: exactly 5 sections using 5 distinct Depth & Complexity icons; include a short content heading and 3–5 concise bullet points of accurate lesson notes in body using <ul><li>...</li></ul>. Highlight the important terms or claims in EACH body with <mark data-color="yellow">...</mark>, rotating yellow, blue, green, pink, orange across sections. Do not highlight entire paragraphs. '
-          + 'interaction: a concise explanation of how the icon helps describe this content, not a revision instruction. The interface will name icons by appearance, e.g. Lips, Flower, Dots, Question mark, Scales. comments: exactly 5 concise explanations, one per section, for inline display. '
+          + 'sections: 4–6 sections using distinct icons chosen ONLY from Details, Big Idea, Patterns, Unanswered Questions, Rules and Trends. Include a short content heading and 3–5 concise bullet points of accurate lesson notes in body using <ul><li>...</li></ul>. Highlight important terms or claims in EVERY bullet with <mark data-color="yellow">...</mark>, using a different color per section in order yellow, blue, green, pink, orange, purple. Do not highlight whole paragraphs. '
+          + 'interaction: a concise explanation of how the icon helps describe this content, not a revision instruction. The interface names icons by appearance. comments: exactly 5 concise explanations; interaction is used for any remaining section. '
           + 'highLevelQuestions: exactly 3 thoughtful higher-level questions. summary: 5 concise sentences synthesizing the lesson. Do NOT include connection/revision space, an applying-learning activity, or those phase headings. '
           + 'Include source page and valid percentage coordinates for compatibility. Do not invent facts, personal details, measurements or results. Use [unclear] for unreadable text and added=true for added information.',
       };
@@ -181,10 +187,10 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
         schema: trfSchema,
         prompt: `Prepare an editable TRF STUDY DRAFT for class "${d.subject}", topic "${d.topic}" from the uploaded photos. `
           + `Visible questions: ${JSON.stringify(d.questions || [])}. Student's selected initial question: ${d.initial || ''}. Student's stated confusion: ${d.stuck || ''}. `
-          + 'topic: exactly one or two words (e.g. Optimization). initial: choose the easiest question actually present in the source, unless the student selected one. If there is no visible question, write [unclear] and ask the student to supply one; do not invent a source question. source: the exact class name followed by " note". question: an essential question about the lesson. '
+          + 'topic: exactly one or two words (e.g. Optimization). initial: choose the easiest equation/calculation question actually present in the source, favoring simple math work such as mole-to-mole conversions for AP Chemistry, unless the student selected another question. If no calculation problem is present use the easiest visible question. If there is no visible question, write [unclear]; never invent source questions or numerical givens. source: the exact class name followed by " note". question: retain a short internal lesson description for compatibility; no EQ is displayed. '
           + 'vocabulary: exactly two strings, each a relevant academic word followed by its definition. know: exactly two factual statements, first starting "I know", second "I also know that". Use plain-language sentences for know, vocabulary, and descriptions; keep LaTeX equations only in steps.work. These are suggested statements for student review, not claims of personal participation. '
           + 'steps: exactly three short corresponding work/description pairs. For math/chemistry show correctly solved equations in work, with proper LaTeX inside $...$ for fractions, exponents, subscripts and units, never computer-style raw syntax. For conceptual lessons give concrete reasoning or a diagram description grounded in the notes. description is a short general step, max 140 characters. Double-check calculations; never invent numerical givens. '
-          + 'confusion: preserve the student\'s stated confusion if provided; otherwise suggest a gap to REVIEW, not an invented personal experience. tutorial: a question based on that confusion, different from the initial question. The interface adds ! and ? arrows pointing to the work and puts three short steps on its right. '
+          + 'confusion: preserve the student\'s stated confusion if provided; otherwise suggest a gap to REVIEW, not an invented personal experience. tutorial: a question based on that confusion, different from the initial question. The interface adds one ! arrow anchored to the work, labels the left column Work and the right column Steps, and does not display an EQ or question-mark markers. '
           + 'Do not assign scores, check tutorial participation boxes, claim a tutorial happened, or imitate handwriting. Use [unclear] when missing evidence prevents completion.',
       };
     case 'rewrite':

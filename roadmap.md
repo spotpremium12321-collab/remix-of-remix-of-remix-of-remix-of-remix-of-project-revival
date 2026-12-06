@@ -1,4 +1,5 @@
 # Current tasks
-- [x] Restore a working TRF generation button and rubric-based study draft.
-- [x] Update Photo Focus Note and Focus Note headings, inline icons, highlights, and sections.
-- [x] Match editable previews and exports, and verify rules and browser flows.
+- [x] Update Focus Note icon choices, section highlights, Arial, and source photos.
+- [x] Update Photo Focus Note photos, Icons/Notes layout, highlighted lesson parts, and HLQ.
+- [x] Update black TRF template, Work/Steps labels and aha arrow, removing EQ and question markers.
+- [x] Verify generation rules, real document creation, exports, and mobile layouts.

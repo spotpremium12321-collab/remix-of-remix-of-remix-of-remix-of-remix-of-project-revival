@@ -15,24 +15,33 @@ const section = (icon: string) => ({
   added: false,
 });
 
-const icons = ["Big Idea", "Details", "Patterns", "Unanswered Questions", "Multiple Perspectives"];
+const icons = ["Big Idea", "Details", "Patterns", "Unanswered Questions", "Rules", "Trends"];
 const validFocusNote = {
   question: "How did these events shape later developments?",
   highLevelQuestions: ["Why did this change?", "What patterns emerged?", "How might another group respond?"],
   sections: icons.map(section),
-  comments: icons.map((label) => ({ label, text: "Connect this detail to the essential question.", color: "blue" })),
+  comments: icons.slice(0, 5).map((label) => ({ label, text: "Connect this detail to the essential question.", color: "blue" })),
   summary: ["One.", "Two.", "Three.", "Four.", "Five."],
   application: "Use the notes to write an evidence-based response and explain it to a partner.",
 };
 
 describe("Focus Note generation rules", () => {
-  it("requires exactly five Depth & Complexity icon sections", () => {
+  it("allows four to six allowed Depth & Complexity icon sections", () => {
     const spec = buildRequest("focus-note", { subject: "History", topic: "Reconstruction" });
     expect(spec).not.toBeNull();
     if (!spec) throw new Error("Missing Focus Note specification");
     expect(spec.schema.safeParse(validFocusNote).success).toBe(true);
-    expect(spec.schema.safeParse({ ...validFocusNote, sections: validFocusNote.sections.slice(0, 4) }).success).toBe(false);
+    expect(spec.schema.safeParse({ ...validFocusNote, sections: validFocusNote.sections.slice(0, 4) }).success).toBe(true);
+    expect(spec.schema.safeParse({ ...validFocusNote, sections: validFocusNote.sections.slice(0, 3) }).success).toBe(false);
     expect(spec.schema.safeParse({ ...validFocusNote, sections: [...validFocusNote.sections, section("Ethics")] }).success).toBe(false);
+  });
+
+  it("rejects icons outside the six requested choices", () => {
+    const spec = buildRequest("focus-note", {});
+    if (!spec) throw new Error("Missing Focus Note specification");
+    for (const icon of ["Language of the Discipline", "Ethics", "Multiple Perspectives", "Over Time", "Across Disciplines"]) {
+      expect(spec.schema.safeParse({ ...validFocusNote, sections: [section(icon), ...validFocusNote.sections.slice(1)] }).success).toBe(false);
+    }
   });
 
   it("rejects repeated icons instead of counting them as different thinking tools", () => {
@@ -59,6 +68,26 @@ describe("Focus Note generation rules", () => {
     if (!spec) throw new Error("Missing Focus Note specification");
     const { application: _application, ...note } = validFocusNote;
     expect(spec.schema.safeParse(note).success).toBe(true);
+  });
+});
+
+describe("Photo Focus Note rules", () => {
+  const spec = buildRequest("photo-markup", {});
+  if (!spec) throw new Error("Missing Photo Focus Note specification");
+  const photo = { ...validFocusNote, comments: validFocusNote.comments.slice(0, 4), lessonNotes: Array.from({ length: 4 }, () => ({ heading: "Ionic lattice", body: "Alternating ions form a grid." })) };
+  it("allows four to six distinct icons", () => {
+    expect(spec.schema.safeParse(photo).success).toBe(true);
+    expect(spec.schema.safeParse({ ...photo, sections: photo.sections.slice(0, 4) }).success).toBe(true);
+    expect(spec.schema.safeParse({ ...photo, sections: photo.sections.slice(0, 3) }).success).toBe(false);
+    expect(spec.schema.safeParse({ ...photo, sections: [...photo.sections, section("Details")] }).success).toBe(false);
+  });
+  it("requires four to five separate lesson parts", () => {
+    expect(spec.schema.safeParse({ ...photo, lessonNotes: photo.lessonNotes.slice(0, 3) }).success).toBe(false);
+    expect(spec.schema.safeParse({ ...photo, lessonNotes: [...photo.lessonNotes, { heading: "Sizes", body: "Anions expand." }] }).success).toBe(true);
+    expect(spec.schema.safeParse({ ...photo, lessonNotes: [...photo.lessonNotes, ...photo.lessonNotes] }).success).toBe(false);
+  });
+  it("requires three higher-level questions", () => {
+    expect(spec.schema.safeParse({ ...photo, highLevelQuestions: [] }).success).toBe(false);
   });
 });
 
