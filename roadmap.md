@@ -1,7 +1,4 @@
 # Current tasks
-
-- [x] Add a design-matched Create Focus Note button and generation choice.
-- [x] Generate Focus Notes with five Depth & Complexity icons and all five AVID phases.
-- [x] Remove AI TRF generation and make the TRF button open a blank template.
-- [x] Generate each Focus Note in a new editable document preview with Word export for Google Docs; no Google connection required.
-- [x] Verify generation, page behavior, metadata, and commit the changes.
+- [ ] Restore a working TRF generation button and rubric-based study draft.
+- [ ] Update Photo Focus Note and Focus Note headings, inline icons, highlights, and sections.
+- [ ] Match editable previews and exports, and verify rules and browser flows.

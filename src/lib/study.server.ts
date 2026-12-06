@@ -47,7 +47,7 @@ const focusNoteSchema = z.object({
   }),
   comments: z.array(z.object({ label: S, text: S, color: z.enum(["blue", "green", "orange", "pink"]) })).length(5),
   summary: z.array(S).length(5),
-  application: S,
+  application: S.optional(),
 });
 // Loose copy: models sometimes return pixel coordinates instead of percentages,
 // so we validate loosely here, repair the geometry, then strict-validate.
@@ -113,6 +113,18 @@ export function repairPhotoMarkup(o: any) {
   return { question: compact(o.question, 180), sections, comments, summary };
 }
 
+const trfSchema = z.object({
+  topic: S.refine((text) => text.trim().split(/\s+/).length <= 2, "Use a one- or two-word topic."),
+  initial: S,
+  source: S.endsWith(" note"),
+  question: S,
+  vocabulary: z.array(S).length(2),
+  know: z.tuple([S.regex(/^I know\b/), S.regex(/^I also know that\b/)]),
+  steps: z.array(z.object({ work: S, description: S.max(140) })).length(3),
+  confusion: S,
+  tutorial: S,
+});
+
 const studySchema = z.object({
   items: z.array(z.object({ question: S, answer: S, hint: S })).length(5),
 });
@@ -135,7 +147,7 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
       return {
         schema: detectSchema,
         prompt: `These are photos of a student's class notes. The student's classes are: ${JSON.stringify(d.classes || [])}. `
-          + 'Identify the subject (use the matching class name when it fits), the topic, the short questions visible in the notes (questions), '
+          + 'Identify the subject (use the matching class name when it fits), the topic, the short questions visible in the notes (questions), ordered from easiest to most difficult, '
           + 'and exactly 3 possible sticking points (sticking) a student might have. Set readable=false if the notes are too blurry or dark to read. '
           + 'Base everything only on what is visible.',
       };
@@ -144,26 +156,32 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
         schema: photoMarkupLooseSchema,
         repair: repairPhotoMarkup,
         strict: photoMarkupSchema,
-        prompt: `Analyze the uploaded handwritten class notes for a Photo Markup document in class \"${d.subject}\", topic \"${d.topic}\". `
-          + 'question: one concise question that captures the lesson. '
-          + 'sections: exactly 3 useful visual anchor regions from the original pages. For each, provide a short heading, a concise student-friendly interaction/explanation, the page number, and a percentage bounding box that surrounds the relevant source writing. Pick a suitable classroom thinking icon. Preserve what is actually visible; use [unclear] rather than guessing. '
-          + 'comments: exactly 4 brief observations or questions based only on the source. '
-          + 'summary: exactly 5 short, distinct reflection sentences based on the notes. '
-          + 'Do not create a Cornell page or a typed Focus Note; this mode annotates the original source pages. Use only the uploaded photos, never invent text. Return coordinates as percentages (x/y 0–90, w 5–100, h 3–80), and set added=true only for genuinely useful information beyond the photos.',
+        prompt: `Create a Photo Focus Note from the uploaded notes for class "${d.subject}", topic "${d.topic}". `
+          + 'question: a concise essential question. For a gas production lab using vinegar and tablets, use exactly: How is the volume of gas produced in a vinegar and tablet reaction systematically tested and measured? '
+          + 'sections: exactly 3 source regions, each with a short heading, icon, and 2–4 useful concise bullet points in body that explain the visible lesson (not just instructions to look at the picture). interaction must describe WHERE the relevant detail appears, e.g. top left diagram or bottom right balloon, then explain its significance. These location descriptions replace drawn outlines. '
+          + 'Use <ul><li>...</li></ul> for notes and <mark data-color="yellow|green|blue|pink|orange">...</mark> to highlight an important phrase in EACH section. comments: 4 brief source-grounded observations. summary: 5 distinct short sentences. '
+          + 'Use only visible content; write [unclear] rather than guessing. Keep valid percentage coordinates for compatibility, but no outlines will be displayed. Set added=true for added information.',
       };
     case 'focus-note':
       return {
         schema: focusNoteSchema,
-        prompt: `Create a complete AVID Focus Note for class "${d.subject}", topic "${d.topic}", using only the uploaded photos. `
-          + 'Follow all five phases of the AVID Focused Note-Taking Process so the result is ready for full points. '
-          + 'TAKING NOTES: question is one essential question; sections contain accurate, organized notes with the important vocabulary, details and explanations from the source. Each section body must use 3–5 concise bullet points and cover all relevant visible detail without padding or inventing information. '
-          + 'PROCESSING NOTES: each section interaction gives a specific revision action such as underlining, highlighting, circling, chunking, questioning, adding or deleting; comments identify important ideas and evaluate the notes. '
-          + 'CONNECTING THINKING: highLevelQuestions contains exactly 3 higher-level questions; section interactions and comments make meaningful connections and identify gaps or confusion. '
-          + 'SUMMARIZING AND REFLECTING ON LEARNING: summary contains exactly 5 complete sentences that synthesize the whole lesson and reflect on its meaning and importance. '
-          + 'APPLYING LEARNING: application gives one specific, useful way to revisit or use these notes to demonstrate or apply what was learned. '
-          + 'Use exactly 5 sections and exactly 5 different Depth & Complexity icons, choosing the five most relevant to this lesson. Every section must include substantive notes and a meaningful interaction. '
-          + 'Give each section a relevant source page and percentage bounding box (x/y 0–90, w 5–100, h 3–80) around related writing when visible. '
-          + 'Write exactly 5 margin comments, one per section. Use [unclear] for unreadable writing and set added=true only for useful information added beyond the photos. Do not create a TRF.',
+        prompt: `Create a Focus Note for class "${d.subject}", topic "${d.topic}", based only on the uploaded photos. `
+          + 'question: one essential question. For a gas production lab using vinegar and tablets, use exactly: How is the volume of gas produced in a vinegar and tablet reaction systematically tested and measured? '
+          + 'sections: exactly 5 sections using 5 distinct Depth & Complexity icons; include a short content heading and 3–5 concise bullet points of accurate lesson notes in body using <ul><li>...</li></ul>. Highlight the important terms or claims in EACH body with <mark data-color="yellow">...</mark>, rotating yellow, blue, green, pink, orange across sections. Do not highlight entire paragraphs. '
+          + 'interaction: a concise explanation of how the icon helps describe this content, not a revision instruction. The interface will name icons by appearance, e.g. Lips, Flower, Dots, Question mark, Scales. comments: exactly 5 concise explanations, one per section, for inline display. '
+          + 'highLevelQuestions: exactly 3 thoughtful higher-level questions. summary: 5 concise sentences synthesizing the lesson. Do NOT include connection/revision space, an applying-learning activity, or those phase headings. '
+          + 'Include source page and valid percentage coordinates for compatibility. Do not invent facts, personal details, measurements or results. Use [unclear] for unreadable text and added=true for added information.',
+      };
+    case 'trf':
+      return {
+        schema: trfSchema,
+        prompt: `Prepare an editable TRF STUDY DRAFT for class "${d.subject}", topic "${d.topic}" from the uploaded photos. `
+          + `Visible questions: ${JSON.stringify(d.questions || [])}. Student's selected initial question: ${d.initial || ''}. Student's stated confusion: ${d.stuck || ''}. `
+          + 'topic: exactly one or two words (e.g. Optimization). initial: choose the easiest question actually present in the source, unless the student selected one. If there is no visible question, write [unclear] and ask the student to supply one; do not invent a source question. source: the exact class name followed by " note". question: an essential question about the lesson. '
+          + 'vocabulary: exactly two strings, each a relevant academic word followed by its definition. know: exactly two factual statements, first starting "I know", second "I also know that". These are suggested statements for student review, not claims of personal participation. '
+          + 'steps: exactly three short corresponding work/description pairs. For math/chemistry show correctly solved equations in work, with proper LaTeX inside $...$ for fractions, exponents, subscripts and units, never computer-style raw syntax. For conceptual lessons give concrete reasoning or a diagram description grounded in the notes. description is a short general step, max 140 characters. Double-check calculations; never invent numerical givens. '
+          + 'confusion: preserve the student\'s stated confusion if provided; otherwise suggest a gap to REVIEW, not an invented personal experience. tutorial: a question based on that confusion, different from the initial question. The interface adds ! and ? arrows pointing to the work and puts three short steps on its right. '
+          + 'Do not assign scores, check tutorial participation boxes, claim a tutorial happened, or imitate handwriting. Use [unclear] when missing evidence prevents completion.',
       };
     case 'rewrite':
       return {
