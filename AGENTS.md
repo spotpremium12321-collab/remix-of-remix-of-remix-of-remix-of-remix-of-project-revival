@@ -38,3 +38,4 @@ use the editor.
 - AI output schemas use homogeneous arrays with local validation for position-specific rules, because Gemini rejects tuple-style JSON Schema items arrays.
 - Photo Focus Note output separates icon explanations from lesson parts so their independent counts and layout remain enforceable.
 - TRF Word export embeds the rendered form pages to preserve rubric borders and math placement exactly.
+- TRF pages overlay editable fields and native typeset work on asset-backed template images; capture the whole pages for export, not the Work area separately, so both arrow markers stay visible.

@@ -77,21 +77,24 @@ describe("Focus Note generation rules", () => {
     const spec = getSpec("focus-note");
     if (!spec.strict || !spec.repair) throw new Error("Missing Focus Note repair");
     const sparse = "<ul><li><mark>Area</mark> depends on both side lengths.</li><li>The perimeter constraint gives y = 20 - x.</li><li>The derivative locates critical points.</li></ul>";
-    const input = { ...validFocusNote, sections: [{ ...section("Big Idea"), body: sparse, interaction: "Details: The equation relates area to width." }, ...validFocusNote.sections.slice(1)] };
+    const input = { ...validFocusNote, sections: [{ ...section("Big Idea"), body: sparse, interaction: "Details: The equation relates area to width. The constraint limits the possible side lengths." }, ...validFocusNote.sections.slice(1)] };
     const repaired = spec.repair(input) as typeof validFocusNote;
     const result = spec.strict.safeParse(repaired);
     expect(result.error?.issues).toBeUndefined();
     expect(result.success).toBe(true);
     expect(repaired.sections[0]?.body.replace(/<[^>]+>/g, "")).toContain("depends on both side lengths");
     expect(repaired.sections[0]?.body.match(/<mark\b/g)?.length).toBeGreaterThanOrEqual(3);
-    expect(repaired.sections[0]?.interaction).toBe("The equation relates area to width.");
+    expect(repaired.sections[0]?.interaction).toBe("The equation relates area to width. The constraint limits the possible side lengths.");
   });
 
-  it("limits icon explanations to one or two direct lesson observations", () => {
+  it("requires exactly two direct lesson sentences for every Focus Note icon", () => {
     const spec = getSpec("focus-note");
     if (!spec.strict) throw new Error("Missing strict Focus Note specification");
     const tooLong = { ...section("Big Idea"), interaction: "One sentence. Two sentences. Three sentences." };
     expect(spec.strict.safeParse({ ...validFocusNote, sections: [tooLong, ...validFocusNote.sections.slice(1)] }).success).toBe(false);
+    const tooShort = { ...section("Big Idea"), interaction: "The graph repeats across each interval." };
+    expect(spec.strict.safeParse({ ...validFocusNote, sections: [tooShort, ...validFocusNote.sections.slice(1)] }).success).toBe(false);
+    expect(spec.strict.safeParse(validFocusNote).success).toBe(true);
     const generic = { ...section("Details"), interaction: "Patterns reveals how the graph repeats." };
     expect(spec.strict.safeParse({ ...validFocusNote, sections: [validFocusNote.sections[0], generic, ...validFocusNote.sections.slice(2)] }).success).toBe(false);
   });
@@ -142,6 +145,18 @@ describe("Photo Focus Note rules", () => {
     expect(strict.safeParse({ ...photo, sections: photo.sections.slice(0, 4) }).success).toBe(true);
     expect(strict.safeParse({ ...photo, sections: photo.sections.slice(0, 3) }).success).toBe(false);
     expect(strict.safeParse({ ...photo, sections: [...photo.sections, section("Details")] }).success).toBe(false);
+  });
+
+  it("requires exactly two sentences per Photo Focus Note icon without truncating the second", () => {
+    for (const interaction of ["The graph repeats.", "The graph repeats. Its slope changes. Its values return."]) {
+      expect(strict.safeParse({ ...photo, sections: [{ ...section("Patterns"), interaction }, ...photo.sections.slice(1)] }).success).toBe(false);
+    }
+    const interaction = "The membrane contains specialized proteins that transport particles between regions with different concentrations while maintaining the cell's internal balance. These proteins connect the observed transport methods to the energy requirements described in the lesson.";
+    const input = { ...photo, sections: [{ ...section("Big Idea"), interaction }, ...photo.sections.slice(1)] };
+    if (!spec.repair) throw new Error("Missing Photo Focus Note repair");
+    const repaired = spec.repair(input) as typeof photo;
+    expect(repaired.sections[0]?.interaction).toBe(interaction);
+    expect(strict.safeParse(repaired).success).toBe(true);
   });
 
   it("requires exactly four separate numbered lesson notes", () => {

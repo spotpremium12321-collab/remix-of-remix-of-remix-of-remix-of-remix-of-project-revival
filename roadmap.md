@@ -1,5 +1,5 @@
 # Current tasks
-- [x] Improve math explanations, direct icon observations, and colorful highlight density in both Focus Note formats.
-- [x] Rebuild the first TRF page with crisp native text and outlines.
-- [x] Make TRF work wrap cleanly, restore ! and ? arrows, and box the thinking/steps instructions.
-- [x] Verify generation rules, real document creation, TRF Word export, and desktop/mobile layouts.
+- [ ] Require exactly two matching lesson-focused sentences per icon in both note formats.
+- [ ] Use the supplied two-page TRF templates without changing generated information.
+- [ ] Ensure both ! and ? arrows appear in TRF Work and exports.
+- [ ] Verify generation, templates, exports, and mobile fit.

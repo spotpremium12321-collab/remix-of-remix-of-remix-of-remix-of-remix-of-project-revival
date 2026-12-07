@@ -73,13 +73,8 @@ function noteiqMarkupTree(input){let source=noteiqPlainMath(input).replace(/\(IM
       return (0,v.jsx)('div',{children:String(text||'').split(/(\$\$[\s\S]*?\$\$|\$[^$]+\$)/g).map((part,idx)=>part.startsWith('$')?(0,v.jsx)('span',{dangerouslySetInnerHTML:{__html:hA(part.replace(/^\$+|\$+$/g,''),{throwOnError:false,strict:false,trust:false,displayMode:part.startsWith('$$')}).toMarkup()}},idx):(0,v.jsx)('span',{children:part},idx))});
     }
     function nqWork({steps}) {
-      let ref=(0,y.useRef)(null),[image,setImage]=(0,y.useState)('');
-      (0,y.useEffect)(()=>{let active=true;setImage('');(async()=>{await document.fonts.ready;let mod=await e.A(26593);if(ref.current){let node=ref.current,data=await mod.toPng(node,{pixelRatio:2,backgroundColor:'#fff',width:node.clientWidth});if(active)setImage(data)}})().catch(()=>{});return()=>{active=false}},[JSON.stringify(steps)]);
-      let marker=(symbol,label)=>(0,v.jsxs)('span',{className:'trf-aha trf-marker-'+symbol,'aria-label':label,children:[(0,v.jsx)('span',{children:'←'}),(0,v.jsx)('strong',{children:symbol})]});
-      return (0,v.jsxs)('div',{className:'trf-work-image',children:[
-        (0,v.jsx)('div',{ref,className:'trf-work-typeset'+(image?' captured':''),children:steps.map((step,idx)=>(0,v.jsxs)('div',{className:'trf-equation',children:[(0,v.jsx)(nqMath,{text:step.work}),idx===0&&marker('!','Aha arrow points to the first work step'),idx===steps.length-1&&marker('?','Question arrow points to the final work step')]},idx))}),
-        image&&(0,v.jsx)('img',{src:image,alt:'Typeset study work with aha and question arrows',width:640,height:660,className:'trf-work-rendered'})
-      ]});
+      let marker=(symbol,label)=>(0,v.jsxs)('span',{className:'trf-aha','aria-label':label,children:[(0,v.jsx)('span',{children:'←'}),(0,v.jsx)('strong',{children:symbol})]});
+      return (0,v.jsx)('div',{className:'trf-work-typeset',children:steps.map((step,idx)=>(0,v.jsxs)('div',{className:'trf-equation',children:[(0,v.jsx)(nqMath,{text:step.work}),idx===0?marker('!','Aha arrow points to the first work step'):idx===steps.length-1?marker('?','Question arrow points to the final work step'):null]},idx))});
     }
     function hC({n:note,files:files,edit:edit}) {
       let focus=note.focus,trf=note.trf;
@@ -89,28 +84,27 @@ function noteiqMarkupTree(input){let source=noteiqPlainMath(input).replace(/\(IM
       let header=(0,v.jsxs)('header',{className:'focus-doc-header',children:[student,(0,v.jsx)('h1',{className:'focus-doc-title',onClick:()=>edit('title',note.title),children:(0,v.jsx)('mark',{className:'doc-title-highlight',children:nqTitle(note)})})]});
       let trfField=(label,path,value,className='')=>(0,v.jsxs)('div',{className:'trf-field '+className,children:[(0,v.jsx)('span',{children:label}),(0,v.jsx)('button',{type:'button',onClick:()=>edit(path,value||''),children:value||' '})]});
       if(trf) return (0,v.jsxs)(v.Fragment,{children:[
-        (0,v.jsxs)('article',{className:'sheet trf-sheet trf-page1',children:[
-          (0,v.jsx)('div',{className:'trf-avid-logo',children:'AVID'}),
-          (0,v.jsxs)('div',{className:'trf-identity',children:[trfField('Name:','profile.name',note.profile.name,'trf-name'),(0,v.jsxs)('div',{className:'trf-field-row',children:[trfField('AVID Teacher:','profile.teacher',note.profile.teacher),trfField('AVID Tutor:','profile.tutor',note.profile.tutor)]}),(0,v.jsxs)('div',{className:'trf-field-row trf-three',children:[trfField('Date:','date',nqDate(note.date)),trfField('AVID Period:','profile.avid',note.profile.avid||note.period),trfField('Subject:','subject',note.subject)]})]}),
-          (0,v.jsx)('h1',{children:'Tutorial Request Form (TRF)'}),
-          (0,v.jsxs)('section',{className:'trf-rubric',children:[
-            (0,v.jsx)('div',{className:'trf-score-grid',children:[['BEFORE','TRF Pre-Work','20'],['DURING','Collaborative Inquiry','12'],['','Communication','8'],['AFTER','Closure','10'],['','Total','50']].map(([phase,label,total])=>(0,v.jsxs)('div',{children:[(0,v.jsx)('small',{children:phase}),(0,v.jsx)('strong',{children:label}),(0,v.jsx)('span',{children:'____ / '+total})]},label))}),
-            (0,v.jsx)('p',{className:'trf-rubric-intro',children:'Indicate how the student demonstrated engagement in tutorials. Check all that apply.'}),
-            (0,v.jsx)('div',{className:'trf-participation',children:[['Collaborative Inquiry',['Uses Socratic questioning','Utilizes resources to investigate student presenter’s POC','Takes focused notes (Phase 1) or supplements academic class notes (Phases 2–3)']],['Communication',['Communicates clearly, both verbally and non-verbally','Listens effectively to decipher meaning','Demonstrates command of academic vocabulary','Adapts speech to an academic setting']],['Closure',['Summarizes key academic learning points','Reflects on today’s tutorial process and identifies next steps']]].map(([label,items])=>(0,v.jsxs)('div',{children:[(0,v.jsx)('strong',{children:label}),...items.map(item=>(0,v.jsxs)('p',{children:[(0,v.jsx)('span',{className:'trf-check'}),item]},item))]},label))})
-          ]}),
-          (0,v.jsxs)('section',{className:'trf-form-section trf-topic',children:[(0,v.jsx)('h2',{children:'Topic/Essential Question from Academic Class:'}),(0,v.jsx)('button',{type:'button',onClick:()=>edit('trf.topic',trf.topic||note.title),children:trf.topic||note.title})]}),
-          (0,v.jsxs)('section',{className:'trf-form-section trf-initial',children:[(0,v.jsx)('h2',{children:'Initial Question:'}),(0,v.jsx)('button',{type:'button',onClick:()=>edit('initial',note.initial),children:nqTrfClean(note.initial)}),(0,v.jsxs)('div',{className:'trf-source-line',children:[trfField('Source:','trf.source',trf.source||note.subject+' note'),(0,v.jsx)('span',{children:'____ / 2'})]})]}),
-          (0,v.jsxs)('section',{className:'trf-form-section trf-vocabulary',children:[(0,v.jsx)('h2',{children:'Key Academic Vocabulary and Definition Associated with Topic/Question:'}),...trf.vocabulary.map((term,idx)=>(0,v.jsxs)('div',{className:'trf-writing-row',children:[(0,v.jsx)('b',{children:(idx+1)+'.'}),(0,v.jsx)('button',{type:'button',onClick:()=>edit('trf.vocabulary.'+idx,term),children:term})]},idx)),(0,v.jsx)('div',{className:'trf-section-score',children:'____ / 4'})]}),
-          (0,v.jsxs)('section',{className:'trf-form-section trf-know',children:[(0,v.jsx)('h2',{children:'What I Know About My Question:'}),...trf.know.map((line,idx)=>(0,v.jsxs)('div',{className:'trf-writing-row',children:[(0,v.jsx)('b',{children:(idx+1)+'.'}),(0,v.jsx)('button',{type:'button',onClick:()=>edit('trf.know.'+idx,line),children:line})]},idx)),(0,v.jsx)('div',{className:'trf-section-score',children:'____ / 4'})]})
+        (0,v.jsxs)('article',{className:'sheet trf-sheet trf-template trf-template-one',children:[
+          (0,v.jsx)('img',{className:'trf-template-background',src:"/__l5e/assets-v1/7803957c-1293-46fb-a45c-273d49e5560b/trf-template-page-1.jpeg",alt:'AVID Tutorial Request Form page one template',width:768,height:992}),
+          box(14,5.6,61,2.4,'profile.name',note.profile.name),
+          box(20,8.7,38,2.4,'profile.teacher',note.profile.teacher),box(70,8.7,22,2.4,'profile.tutor',note.profile.tutor),
+          box(13,11.7,18,2.4,'date',nqDate(note.date)),box(43.7,11.7,5.2,2.4,'profile.avid',note.profile.avid||note.period),box(57.5,11.7,34.5,2.4,'subject',note.subject),
+          box(9.5,49.7,81,2.7,'trf.topic',trf.topic||note.title),
+          box(9.5,56.1,81,8.8,'initial',nqTrfClean(note.initial)),
+          box(16.4,65.5,60.8,2.4,'trf.source',trf.source||note.subject+' note'),
+          ...trf.vocabulary.map((term,idx)=>box(12,71.6+idx*5.5,77,4.6,'trf.vocabulary.'+idx,term)),
+          ...trf.know.map((line,idx)=>box(12,85.5+idx*5.5,77,4.6,'trf.know.'+idx,line))
         ]}),
-        (0,v.jsxs)('article',{className:'sheet trf-sheet trf-page2',children:[
-          (0,v.jsx)('h2',{children:'Critical Thinking About Initial Question with Corresponding Steps:'}),
-          (0,v.jsxs)('div',{className:'trf-directions',children:[(0,v.jsx)('p',{children:'Show your thinking about your initial question and identify your Point of Confusion. ____ / 4'}),(0,v.jsx)('p',{children:'List the general steps leading up to your Point of Confusion. ____ / 4'})]}),
-          (0,v.jsxs)('div',{className:'trf-work-grid',children:[
-            (0,v.jsxs)('section',{children:[(0,v.jsx)('h3',{children:'Work:'}),(0,v.jsx)(nqWork,{steps:trf.steps})]}),
-            (0,v.jsxs)('section',{children:[(0,v.jsx)('h3',{children:'Steps:'}),...trf.steps.map((step,idx)=>(0,v.jsx)('p',{onClick:()=>edit('trf.steps.'+idx+'.description',step.description),children:(idx+1)+'. '+step.description},idx))]})]}),
-          (0,v.jsxs)('section',{className:'trf-confusion',children:[(0,v.jsx)('h3',{children:'Point of Confusion:'}),(0,v.jsx)('p',{onClick:()=>edit('trf.confusion',trf.confusion),children:nqTrfClean(trf.confusion)})]}),
-          (0,v.jsxs)('section',{className:'trf-tutorial',children:[(0,v.jsx)('h3',{children:'Tutorial Question:'}),(0,v.jsx)('p',{onClick:()=>edit('trf.tutorial',trf.tutorial),children:nqTrfClean(trf.tutorial)}),(0,v.jsx)('div',{className:'trf-score',children:'____ / 2'})]})]})
+        (0,v.jsxs)('article',{className:'sheet trf-sheet trf-template trf-template-two',children:[
+          (0,v.jsx)('img',{className:'trf-template-background',src:"/__l5e/assets-v1/5728ba13-6a48-48e9-b2bf-5e1dfbe44bcf/trf-template-page-2.jpeg",alt:'AVID Tutorial Request Form critical thinking and tutorial question template',width:768,height:993}),
+          (0,v.jsxs)('div',{className:'trf-template-work',children:[
+            (0,v.jsxs)('div',{className:'trf-work-grid',children:[
+              (0,v.jsxs)('section',{children:[(0,v.jsx)('h3',{children:'Work:'}),(0,v.jsx)(nqWork,{steps:trf.steps})]}),
+              (0,v.jsxs)('section',{children:[(0,v.jsx)('h3',{children:'Steps:'}),...trf.steps.map((step,idx)=>(0,v.jsx)('p',{onClick:()=>edit('trf.steps.'+idx+'.description',step.description),children:(idx+1)+'. '+step.description},idx))]})]}),
+            (0,v.jsxs)('section',{className:'trf-confusion',children:[(0,v.jsx)('h3',{children:'Point of Confusion:'}),(0,v.jsx)('p',{onClick:()=>edit('trf.confusion',trf.confusion),children:nqTrfClean(trf.confusion)})]})
+          ]}),
+          box(9.5,85.4,81,8.3,'trf.tutorial',nqTrfClean(trf.tutorial))
+        ]})
       ]});
       if(!focus)return null;
       let eq=(0,v.jsxs)('section',{className:'focus-doc-eq',children:[(0,v.jsx)('strong',{children:'EQ: '}),(0,v.jsx)('span',{onClick:()=>edit('focus.question',focus.question),children:(0,v.jsx)(hM,{text:nqPlain(focus.question)})})]});
