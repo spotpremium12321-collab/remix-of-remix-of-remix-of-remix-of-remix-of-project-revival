@@ -106,6 +106,12 @@ const photoMarkupLooseSchema = z.object({
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const stripIconPrefix = (value: unknown) => String(value || '').replace(/^\s*(?:Details|Big Ideas?|Patterns?|Unanswered Questions|Rules|Trends)\s*:?\s*/i, '');
+export function highlightCoverage(html: string) {
+  const words = (text: string) => (text.replace(/<[^>]+>/g, ' ').match(/\S+/g) || []).length;
+  const total = words(html);
+  const highlighted = (html.match(/<mark\b[^>]*>[\s\S]*?<\/mark>/gi) || []).reduce((sum, mark) => sum + words(mark), 0);
+  return total ? highlighted / total : 0;
+}
 function ensureHighlights(value: unknown, minimum: number, color: string) {
   let html = String(value || '');
   const fill = (body: string) => {
@@ -139,6 +145,26 @@ function ensureHighlights(value: unknown, minimum: number, color: string) {
         body = body.slice(0, existing.index) + replacement + body.slice(existing.index + existing[0].length);
         count += 1;
       }
+    }
+    // Count alone can be satisfied by tiny isolated terms. Cover most lesson
+    // wording as well, retaining short unhighlighted gaps and the original text.
+    for (let added = 0; highlightCoverage(body) < 0.7 && added < 100; added += 1) {
+      const parts = body.split(/(<[^>]+>)/g);
+      let insideMark = false;
+      let changed = false;
+      for (let index = 0; index < parts.length; index += 1) {
+        const part = parts[index] ?? '';
+        if (/^<mark\b/i.test(part)) { insideMark = true; continue; }
+        if (/^<\/mark>/i.test(part)) { insideMark = false; continue; }
+        if (part.startsWith('<') || insideMark) continue;
+        const phrase = /\S+(?:\s+\S+){0,3}/.exec(part);
+        if (!phrase) continue;
+        parts[index] = part.slice(0, phrase.index) + `<mark data-color="${color}">${phrase[0]}</mark>` + part.slice(phrase.index + phrase[0].length);
+        body = parts.join('');
+        changed = true;
+        break;
+      }
+      if (!changed) break;
     }
     return body;
   };
@@ -264,7 +290,7 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
         prompt: `Create a Photo Focus Note from the uploaded notes for class "${d.subject}", topic "${d.topic}". `
           + 'question: a concise essential question. For a gas production lab using vinegar and tablets, use exactly: How is the volume of gas produced in a vinegar and tablet reaction systematically tested and measured? '
 + 'sections: 4–6 distinct icons chosen only from Details, Big Idea, Patterns, Unanswered Questions, Rules and Trends; use five whenever the lesson supports five. Each interaction is exactly two complete sentences, using the same structure as a Focus Note: sentence 1 states a specific lesson observation and sentence 2 explains its application or significance in that lesson. For example: "The graph repeats an increase and decrease across each interval. This repetition connects the turning points to the changing slope." Never begin with an icon name or generic phrasing such as "Patterns reveals"; the interface adds "Patterns: " itself. Never describe WHERE an icon appears in the pictures. These are numbered icon explanations, separate from lessonNotes. '
-           + 'lessonNotes: exactly 4 different important lesson parts. Each has a short heading and a body of exactly 3 sentences explaining what was taught and learned. Highlight generously: wrap at least 3 important phrases per part and at least one in every sentence with <mark data-color="yellow|green|blue|pink|orange|purple">...</mark>. The interface numbers these 1–4 under Notes and places Icons below them. '
+           + 'lessonNotes: exactly 4 different important lesson parts. Each has a short heading and a body of exactly 3 sentences explaining what was taught and learned. Highlight MUCH more: highlight 70–85% of the lesson content, with 2–4 important phrases or claims in EVERY sentence, not just a few isolated words. Use <mark data-color="yellow|green|blue|pink|orange|purple">...</mark> and a different main color per part (yellow, blue, green, pink). Leave small connecting words unhighlighted rather than coloring a whole paragraph. The interface numbers these 1–4 under Notes and places Icons below them. '
            + 'For math lessons, explain in clear words what each equation, variable, and relationship represents rather than writing a step-by-step solution in prose. Never use malformed number-word hybrids such as "1twox", "1five x squard", or "four x / 2 sqrt". If an exact equation is useful, use short standard notation such as A = x(10 - x), and double-check every coefficient, exponent, and sign. '
           + 'highLevelQuestions: exactly 3 higher-level questions. comments: 4 brief source-grounded observations. summary: exactly 5 distinct sentences; sentences 1–3 summarize the lesson, sentence 4 starts exactly "I learned that", and sentence 5 starts exactly "I also learned that". '
           + 'Use plain prose without subscript markup or Greek/special math symbols: write Ea rather than E with a subscript, and spell out or omit delta rather than using δ. Use only visible content; write [unclear] rather than guessing unreadable source text. Keep valid percentage coordinates for compatibility, but no outlines will be displayed. Set added=true for added information.',
@@ -276,7 +302,7 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
         strict: focusNoteSchema,
         prompt: `Create a Focus Note for class "${d.subject}", topic "${d.topic}", based only on the uploaded photos. `
           + 'question: one essential question. For a gas production lab using vinegar and tablets, use exactly: How is the volume of gas produced in a vinegar and tablet reaction systematically tested and measured? '
-+ 'sections: 4–6 sections using distinct icons chosen ONLY from Details, Big Idea, Patterns, Unanswered Questions, Rules and Trends; use five whenever the lesson supports five. Include a short content heading and 3–5 concise bullet points of accurate lesson notes in body using <ul><li>...</li></ul>. Highlight generously: mark 3–5 important terms or claims in EVERY bullet with <mark data-color="yellow|blue|green|pink|orange|purple">...</mark>, using a different main color per section in order yellow, blue, green, pink, orange, purple. Highlight the important content throughout each bullet, but do not highlight whole paragraphs. '
++ 'sections: 4–6 sections using distinct icons chosen ONLY from Details, Big Idea, Patterns, Unanswered Questions, Rules and Trends; use five whenever the lesson supports five. Include a short content heading and 3–5 concise bullet points of accurate lesson notes in body using <ul><li>...</li></ul>. Highlight MUCH more: highlight 70–85% of the lesson content in EVERY bullet, marking important definitions, relationships, examples and conclusions rather than only isolated terms. Use at least 3–5 highlighted phrases or claims per bullet with <mark data-color="yellow|blue|green|pink|orange|purple">...</mark>, using a different main color per section in order yellow, blue, green, pink, orange, purple. Leave small connecting words unhighlighted rather than coloring whole paragraphs. '
            + 'interaction: exactly two complete sentences, using the same structure as a Photo Focus Note: sentence 1 states a specific lesson observation and sentence 2 explains its application or significance in that lesson. For example: "The graph repeats an increase and decrease across each interval. This repetition connects the turning points to the changing slope." Never begin with an icon name or generic phrasing such as "Patterns reveals"; the interface adds "Patterns: " itself. Never give a photo location or revision instruction. Use the canonical icon name in the interface, with Big Idea displayed as Big Ideas. comments: exactly 5 concise explanations; interaction is used for any remaining section. '
            + 'For math lessons, explain in clear words what each equation, variable, and relationship represents rather than writing a step-by-step solution in prose. Never use malformed number-word hybrids such as "1twox", "1five x squard", or "four x / 2 sqrt". If an exact equation is useful, use short standard notation such as A = x(10 - x), and double-check every coefficient, exponent, and sign. '
           + 'highLevelQuestions: exactly 3 thoughtful higher-level questions. summary: exactly 5 concise sentences; sentences 1–3 synthesize the lesson, sentence 4 starts exactly "I learned that", and sentence 5 starts exactly "I also learned that". Do NOT include connection/revision space, an applying-learning activity, or those phase headings. The interface places Source pictures after all notes, then HLQ, then Summary. '

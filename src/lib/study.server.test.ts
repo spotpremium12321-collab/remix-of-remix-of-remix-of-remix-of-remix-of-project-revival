@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { buildRequest } from "./study.server";
+import { buildRequest, highlightCoverage } from "./study.server";
 
 const focusBody = `<ul>
   <li><mark data-color="yellow">Cell membranes</mark> regulate <mark data-color="yellow">transport</mark> while <mark data-color="yellow">selective permeability</mark> controls movement.</li>
@@ -87,6 +87,15 @@ describe("Focus Note generation rules", () => {
     expect(repaired.sections[0]?.interaction).toBe("The equation relates area to width. The constraint limits the possible side lengths.");
   });
 
+  it("highlights most lesson content in every bullet, not just isolated terms", () => {
+    const spec = getSpec("focus-note");
+    const body = "<ul><li>Cells regulate movement across membranes through selective permeability and specialized transport proteins.</li><li>Passive transport follows concentration gradients without requiring additional cellular energy for movement.</li><li>Active transport requires energy to move particles against their concentration gradient.</li></ul>";
+    const repaired = spec.repair?.({ ...validFocusNote, sections: [{ ...section("Details"), body }] }) as typeof validFocusNote;
+    const result = repaired.sections[0]?.body ?? "";
+    for (const bullet of result.match(/<li>[\s\S]*?<\/li>/g) ?? []) expect(highlightCoverage(bullet)).toBeGreaterThanOrEqual(0.7);
+    expect(result.replace(/<[^>]+>/g, "")).toBe(body.replace(/<[^>]+>/g, ""));
+  });
+
   it("requires exactly two direct lesson sentences for every Focus Note icon", () => {
     const spec = getSpec("focus-note");
     if (!spec.strict) throw new Error("Missing strict Focus Note specification");
@@ -162,6 +171,17 @@ describe("Photo Focus Note rules", () => {
   it("requires exactly four separate numbered lesson notes", () => {
     expect(strict.safeParse({ ...photo, lessonNotes: photo.lessonNotes.slice(0, 3) }).success).toBe(false);
     expect(strict.safeParse({ ...photo, lessonNotes: [...photo.lessonNotes, lessonNote] }).success).toBe(false);
+  });
+
+  it("highlights most content in each Photo Focus Note lesson part with varied section colors", () => {
+    const body = "Positive and negative ions alternate throughout the lattice structure. Opposite charges attract neighboring ions and keep the structure stable. The repeating arrangement explains the properties observed in ionic compounds.";
+    const repaired = spec.repair?.({ ...photo, lessonNotes: photo.lessonNotes.map((part) => ({ ...part, body })) }) as typeof photo;
+    for (const part of repaired.lessonNotes) {
+      expect(highlightCoverage(part.body)).toBeGreaterThanOrEqual(0.7);
+      expect(part.body.replace(/<[^>]+>/g, "")).toBe(body);
+    }
+    expect(new Set(repaired.lessonNotes.map((part) => part.body.match(/data-color="([^"]+)"/)?.[1])).size).toBe(4);
+    expect(strict.safeParse(repaired).success).toBe(true);
   });
 
   it("requires exactly three sentences and three highlights in every lesson note", () => {
