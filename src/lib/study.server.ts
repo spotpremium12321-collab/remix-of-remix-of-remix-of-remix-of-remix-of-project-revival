@@ -261,6 +261,20 @@ const studySchema = z.object({
 });
 const rewriteSchema = z.object({ text: S });
 
+const STUDENT_NOTE_STYLE = [
+  'Match this writing style throughout: sound like a capable high-school student\'s cleaned-up class notes, not a textbook, encyclopedia, or formal essay.',
+  'Use short descriptive headings and direct, specific declarative sentences with natural everyday wording and a calm, factual tone. Write at a 9th–10th-grade reading level even for an AP class.',
+  'Lead with the person, group, concept, or equation being discussed, then use a clear verb to state what it did, changed, caused, represented, or meant. Keep most sentences around 8–24 words.',
+  'Prefer concrete names, events, examples, comparisons, and cause-and-effect relationships grounded in the source; every sentence should add a useful fact or connection.',
+  'Use academic terms when they belong to the lesson, but explain them briefly in the student\'s own words rather than showing off sophisticated vocabulary. Prefer direct verbs over formal noun phrases: say "Black citizens organized politically" rather than "political mobilization occurred".',
+  'Style examples for sentence rhythm only: "The Union League helped Black citizens take part in public life." "Republican governments created public schools and passed civil rights laws." "The derivative shows how area changes as the side length changes." Never reuse the historical facts unless they are actually in the uploaded lesson.',
+  'Avoid inflated essay phrasing, generic transitions such as "Furthermore", "Moreover", and "In conclusion", rhetorical filler, broad unsupported claims, and repetitive restatement. Before returning, simplify any sentence that sounds like an encyclopedia or textbook.',
+  'Avoid abbreviations with internal periods in note prose: write US rather than U.S. so sentence boundaries remain clear.',
+  'For higher-level and tutorial questions, use direct How, Why, or What questions about comparisons, causes, significance, or unresolved consequences.',
+  'For summaries, establish the lesson\'s main idea and relevant context first, connect specific developments and their consequences next, then use the required personal-reflection sentence starters.',
+  'Paraphrase naturally instead of copying long source passages, and never import facts from the writing-style reference into a different lesson.',
+].join(' ') + ' ';
+
 const SYSTEM = [
   "You are NoteIQ's study assistant for a high-school AVID student.",
   'Base everything ONLY on the provided photos of the student\'s notes.',
@@ -287,7 +301,7 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
         schema: photoMarkupLooseSchema,
         repair: repairPhotoMarkup,
         strict: photoMarkupSchema,
-        prompt: `Create a Photo Focus Note from the uploaded notes for class "${d.subject}", topic "${d.topic}". `
+        prompt: STUDENT_NOTE_STYLE + `Create a Photo Focus Note from the uploaded notes for class "${d.subject}", topic "${d.topic}". `
           + 'question: a concise essential question. For a gas production lab using vinegar and tablets, use exactly: How is the volume of gas produced in a vinegar and tablet reaction systematically tested and measured? '
 + 'sections: 4–6 distinct icons chosen only from Details, Big Idea, Patterns, Unanswered Questions, Rules and Trends; use five whenever the lesson supports five. Each interaction is exactly two complete sentences, using the same structure as a Focus Note: sentence 1 states a specific lesson observation and sentence 2 explains its application or significance in that lesson. For example: "The graph repeats an increase and decrease across each interval. This repetition connects the turning points to the changing slope." Never begin with an icon name or generic phrasing such as "Patterns reveals"; the interface adds "Patterns: " itself. Never describe WHERE an icon appears in the pictures. These are numbered icon explanations, separate from lessonNotes. '
            + 'lessonNotes: exactly 4 different important lesson parts. Each has a short heading and a body of exactly 3 sentences explaining what was taught and learned. Highlight MUCH more: highlight 70–85% of the lesson content, with 2–4 important phrases or claims in EVERY sentence, not just a few isolated words. Use <mark data-color="yellow|green|blue|pink|orange|purple">...</mark> and a different main color per part (yellow, blue, green, pink). Leave small connecting words unhighlighted rather than coloring a whole paragraph. The interface numbers these 1–4 under Notes and places Icons below them. '
@@ -300,7 +314,7 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
         schema: focusNoteLooseSchema,
         repair: repairFocusNote,
         strict: focusNoteSchema,
-        prompt: `Create a Focus Note for class "${d.subject}", topic "${d.topic}", based only on the uploaded photos. `
+        prompt: STUDENT_NOTE_STYLE + `Create a Focus Note for class "${d.subject}", topic "${d.topic}", based only on the uploaded photos. `
           + 'question: one essential question. For a gas production lab using vinegar and tablets, use exactly: How is the volume of gas produced in a vinegar and tablet reaction systematically tested and measured? '
 + 'sections: 4–6 sections using distinct icons chosen ONLY from Details, Big Idea, Patterns, Unanswered Questions, Rules and Trends; use five whenever the lesson supports five. Include a short content heading and 3–5 concise bullet points of accurate lesson notes in body using <ul><li>...</li></ul>. Highlight MUCH more: highlight 70–85% of the lesson content in EVERY bullet, marking important definitions, relationships, examples and conclusions rather than only isolated terms. Use at least 3–5 highlighted phrases or claims per bullet with <mark data-color="yellow|blue|green|pink|orange|purple">...</mark>, using a different main color per section in order yellow, blue, green, pink, orange, purple. Leave small connecting words unhighlighted rather than coloring whole paragraphs. '
            + 'interaction: exactly two complete sentences, using the same structure as a Photo Focus Note: sentence 1 states a specific lesson observation and sentence 2 explains its application or significance in that lesson. For example: "The graph repeats an increase and decrease across each interval. This repetition connects the turning points to the changing slope." Never begin with an icon name or generic phrasing such as "Patterns reveals"; the interface adds "Patterns: " itself. Never give a photo location or revision instruction. Use the canonical icon name in the interface, with Big Idea displayed as Big Ideas. comments: exactly 5 concise explanations; interaction is used for any remaining section. '
@@ -311,7 +325,7 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
     case 'trf':
       return {
         schema: trfSchema,
-        prompt: `Prepare an editable TRF STUDY DRAFT for class "${d.subject}", topic "${d.topic}" from the uploaded photos. `
+        prompt: STUDENT_NOTE_STYLE + `Prepare an editable TRF STUDY DRAFT for class "${d.subject}", topic "${d.topic}" from the uploaded photos. Apply this style specifically to vocabulary, know, confusion, and tutorial while preserving every required prefix, length limit, and equation format. `
           + `Visible questions: ${JSON.stringify(d.questions || [])}. Student's selected initial question: ${d.initial || ''}. Student's stated confusion: ${d.stuck || ''}. `
           + 'topic: exactly one or two words (e.g. Optimization). initial: ALWAYS provide a usable question. Whenever the source contains any mathematical, chemistry, physics, or other calculation-based lesson content, ALWAYS choose a question that requires visible mathematical work. Prefer the easiest complete worked example, such as mole-to-mole conversions for AP Chemistry or an optimization problem requiring primary and secondary equations, substitution, differentiation, and solving. Only choose a conceptual question when the source contains no calculation-based content anywhere. If there is no visible question, create the easiest lesson-grounded calculation study question from visible concepts without inventing numerical givens; never write [unclear] for initial. source: the exact class name followed by " note". question: retain a short internal lesson description for compatibility; no EQ is displayed. '
           + 'vocabulary: exactly two strings, each a relevant academic word followed by its definition. know: exactly two factual statements, first starting "I know", second "I also know that". Use plain-language sentences for know, vocabulary, and descriptions; keep LaTeX equations only in steps.work. These are suggested statements for student review, not claims of personal participation. '
