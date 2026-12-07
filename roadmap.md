@@ -1,4 +1,4 @@
 # Current tasks
-- [x] Apply the uploaded sample's concise student-note writing style to Focus Notes and Photo Focus Notes.
-- [x] Apply the same style to TRF vocabulary, knowledge, confusion, and tutorial text.
-- [x] Verify all three generators and run the regression tests.
+- [x] Blend the uploaded essays' claim-example-explanation style into both Focus Note formats.
+- [x] Apply the same simple vocabulary and direct explanations to TRF text.
+- [x] Generate all three formats from an essay sample and run regression tests.

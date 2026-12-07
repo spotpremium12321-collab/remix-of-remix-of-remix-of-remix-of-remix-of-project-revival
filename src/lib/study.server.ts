@@ -262,18 +262,20 @@ const studySchema = z.object({
 const rewriteSchema = z.object({ text: S });
 
 const STUDENT_NOTE_STYLE = [
-  'Match this writing style throughout: sound like a capable high-school student\'s cleaned-up class notes, not a textbook, encyclopedia, or formal essay.',
-  'Use short descriptive headings and direct, specific declarative sentences with natural everyday wording and a calm, factual tone. Write at a 9th–10th-grade reading level even for an AP class.',
-  'Lead with the person, group, concept, or equation being discussed, then use a clear verb to state what it did, changed, caused, represented, or meant. Keep most sentences around 8–24 words.',
-  'Prefer concrete names, events, examples, comparisons, and cause-and-effect relationships grounded in the source; every sentence should add a useful fact or connection.',
-  'Use academic terms when they belong to the lesson, but explain them briefly in the student\'s own words rather than showing off sophisticated vocabulary. Prefer direct verbs over formal noun phrases: say "Black citizens organized politically" rather than "political mobilization occurred".',
-  'Style examples for sentence rhythm only: "The Union League helped Black citizens take part in public life." "Republican governments created public schools and passed civil rights laws." "The derivative shows how area changes as the side length changes." Never reuse the historical facts unless they are actually in the uploaded lesson.',
-  'Avoid inflated essay phrasing, generic transitions such as "Furthermore", "Moreover", and "In conclusion", rhetorical filler, broad unsupported claims, and repetitive restatement. Before returning, simplify any sentence that sounds like an encyclopedia or textbook.',
+  'Match the uploaded student\'s notes and essays: use a natural high-school voice, clear claims, specific examples, and direct explanations of why each idea matters. KEEP THE VOCABULARY SIMPLE.',
+  'Use common everyday words and a 9th–10th-grade reading level even for AP classes. Prefer "shows", "explains", "causes", "changes", "helps", "harms", "means", and "proves" over fancy words such as "delineates", "accentuates", "substantiates", "underscores", or "elucidates".',
+  'Use short descriptive headings and direct sentences. Lead with the person, group, concept, or equation, then use a clear verb to state what it did, changed, caused, represented, or meant. Keep most sentences around 8–22 words.',
+  'Follow the essays\' explanation pattern in a compact way: state the lesson idea, give a specific source-based example or fact, then explain its meaning or result in plain words.',
+  'For literature and history, natural phrases such as "This event shows", "This quote explains", or "This change caused" can connect evidence to the main idea. For math and science, use "This equation shows" or "This result means" when useful. Do not force quotes or essay language into every note.',
+  'Every sentence should add a useful fact or connection. Avoid broad claims, repetition, rhetorical filler, textbook language, and long chains of formal wording.',
+  'Before returning, simplify every sentence: if a shorter common word says the same thing, use it. Do not imitate grammar mistakes from the writing references.',
   'Avoid abbreviations with internal periods in note prose: write US rather than U.S. so sentence boundaries remain clear.',
   'For higher-level and tutorial questions, use direct How, Why, or What questions about comparisons, causes, significance, or unresolved consequences.',
   'For summaries, establish the lesson\'s main idea and relevant context first, connect specific developments and their consequences next, then use the required personal-reflection sentence starters.',
-  'Paraphrase naturally instead of copying long source passages, and never import facts from the writing-style reference into a different lesson.',
+  'Paraphrase naturally instead of copying long passages, and never import facts from the writing-style references into a different lesson.',
 ].join(' ') + ' ';
+
+const SIMPLE_VOCABULARY_CHECK = ' FINAL SELF-EDIT: Review all generated prose before returning JSON. Replace any word a typical 9th grader would not use in ordinary speech with a simpler word. Use "deep faith" instead of "profound foundation", "strong faith" instead of "fervent faith", "cruelty" instead of "atrocities", "weakened" instead of "eroded", "showed" instead of "demonstrated", and "change" instead of "transition". Do not copy difficult wording from the writing references; copy only their clear claim-example-explanation pattern. Keep necessary lesson terms, names, and accurate math or science notation. ';
 
 const SYSTEM = [
   "You are NoteIQ's study assistant for a high-school AVID student.",
@@ -307,7 +309,8 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
            + 'lessonNotes: exactly 4 different important lesson parts. Each has a short heading and a body of exactly 3 sentences explaining what was taught and learned. Highlight MUCH more: highlight 70–85% of the lesson content, with 2–4 important phrases or claims in EVERY sentence, not just a few isolated words. Use <mark data-color="yellow|green|blue|pink|orange|purple">...</mark> and a different main color per part (yellow, blue, green, pink). Leave small connecting words unhighlighted rather than coloring a whole paragraph. The interface numbers these 1–4 under Notes and places Icons below them. '
            + 'For math lessons, explain in clear words what each equation, variable, and relationship represents rather than writing a step-by-step solution in prose. Never use malformed number-word hybrids such as "1twox", "1five x squard", or "four x / 2 sqrt". If an exact equation is useful, use short standard notation such as A = x(10 - x), and double-check every coefficient, exponent, and sign. '
           + 'highLevelQuestions: exactly 3 higher-level questions. comments: 4 brief source-grounded observations. summary: exactly 5 distinct sentences; sentences 1–3 summarize the lesson, sentence 4 starts exactly "I learned that", and sentence 5 starts exactly "I also learned that". '
-          + 'Use plain prose without subscript markup or Greek/special math symbols: write Ea rather than E with a subscript, and spell out or omit delta rather than using δ. Use only visible content; write [unclear] rather than guessing unreadable source text. Keep valid percentage coordinates for compatibility, but no outlines will be displayed. Set added=true for added information.',
+          + 'Use plain prose without subscript markup or Greek/special math symbols: write Ea rather than E with a subscript, and spell out or omit delta rather than using δ. Use only visible content; write [unclear] rather than guessing unreadable source text. Keep valid percentage coordinates for compatibility, but no outlines will be displayed. Set added=true for added information. '
+          + SIMPLE_VOCABULARY_CHECK,
       };
     case 'focus-note':
       return {
@@ -320,7 +323,8 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
            + 'interaction: exactly two complete sentences, using the same structure as a Photo Focus Note: sentence 1 states a specific lesson observation and sentence 2 explains its application or significance in that lesson. For example: "The graph repeats an increase and decrease across each interval. This repetition connects the turning points to the changing slope." Never begin with an icon name or generic phrasing such as "Patterns reveals"; the interface adds "Patterns: " itself. Never give a photo location or revision instruction. Use the canonical icon name in the interface, with Big Idea displayed as Big Ideas. comments: exactly 5 concise explanations; interaction is used for any remaining section. '
            + 'For math lessons, explain in clear words what each equation, variable, and relationship represents rather than writing a step-by-step solution in prose. Never use malformed number-word hybrids such as "1twox", "1five x squard", or "four x / 2 sqrt". If an exact equation is useful, use short standard notation such as A = x(10 - x), and double-check every coefficient, exponent, and sign. '
           + 'highLevelQuestions: exactly 3 thoughtful higher-level questions. summary: exactly 5 concise sentences; sentences 1–3 synthesize the lesson, sentence 4 starts exactly "I learned that", and sentence 5 starts exactly "I also learned that". Do NOT include connection/revision space, an applying-learning activity, or those phase headings. The interface places Source pictures after all notes, then HLQ, then Summary. '
-          + 'Use plain prose without subscript markup or Greek/special math symbols: write Ea rather than E with a subscript, and spell out or omit delta rather than using δ. Include source page and valid percentage coordinates for compatibility. Do not invent facts, personal details, measurements or results. Use [unclear] for unreadable source text and added=true for added information.',
+          + 'Use plain prose without subscript markup or Greek/special math symbols: write Ea rather than E with a subscript, and spell out or omit delta rather than using δ. Include source page and valid percentage coordinates for compatibility. Do not invent facts, personal details, measurements or results. Use [unclear] for unreadable source text and added=true for added information. '
+          + SIMPLE_VOCABULARY_CHECK,
       };
     case 'trf':
       return {
@@ -331,7 +335,8 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
           + 'vocabulary: exactly two strings, each a relevant academic word followed by its definition. know: exactly two factual statements, first starting "I know", second "I also know that". Use plain-language sentences for know, vocabulary, and descriptions; keep LaTeX equations only in steps.work. These are suggested statements for student review, not claims of personal participation. '
           + 'steps: exactly three corresponding work/description pairs. For math/chemistry show correctly solved equations in work, with proper LaTeX inside $...$ for fractions, exponents, subscripts and units, never computer-style raw syntax. Keep each work entry compact enough for a narrow column: use exactly one short equation per entry, distribute multi-part work across the three entries, and never use LaTeX environments such as aligned. For conceptual lessons give concrete reasoning or a diagram description grounded in the notes. Never use [unclear] as work. Each description is exactly 2–5 words, such as "Write area function" or "Differentiate both sides". Double-check calculations; never invent numerical givens. '
           + 'confusion: preserve the student\'s stated confusion if provided; otherwise suggest a gap to REVIEW, not an invented personal experience. Do not prefix confusion with a question mark. tutorial: a question based on that confusion, different from the initial question, with no EQ label. The interface adds ! and ? arrows anchored to the work, labels the left column Work: and the right column Steps:, and does not display an EQ. '
-          + 'Do not assign scores, check tutorial participation boxes, claim a tutorial happened, or imitate handwriting. Use [unclear] when missing evidence prevents completion.',
+          + 'Do not assign scores, check tutorial participation boxes, claim a tutorial happened, or imitate handwriting. Use [unclear] when missing evidence prevents completion. '
+          + SIMPLE_VOCABULARY_CHECK,
       };
     case 'rewrite':
       return {
