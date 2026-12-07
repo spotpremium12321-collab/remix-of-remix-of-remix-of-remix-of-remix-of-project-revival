@@ -3,9 +3,9 @@ import { z } from "zod";
 import { buildRequest } from "./study.server";
 
 const focusBody = `<ul>
-  <li><mark data-color="yellow">Cell membranes</mark> regulate transport while <mark data-color="yellow">selective permeability</mark> controls movement.</li>
-  <li><mark data-color="yellow">Passive transport</mark> needs no energy and <mark data-color="yellow">diffusion</mark> follows a gradient.</li>
-  <li><mark data-color="yellow">Active transport</mark> uses energy when <mark data-color="yellow">protein pumps</mark> move particles.</li>
+  <li><mark data-color="yellow">Cell membranes</mark> regulate <mark data-color="yellow">transport</mark> while <mark data-color="yellow">selective permeability</mark> controls movement.</li>
+  <li><mark data-color="yellow">Passive transport</mark> needs <mark data-color="yellow">no energy</mark> and <mark data-color="yellow">diffusion</mark> follows a gradient.</li>
+  <li><mark data-color="yellow">Active transport</mark> uses <mark data-color="yellow">energy</mark> when <mark data-color="yellow">protein pumps</mark> move particles.</li>
 </ul>`;
 
 const section = (icon: string) => ({
@@ -64,18 +64,44 @@ describe("Focus Note generation rules", () => {
     expect(spec.schema.safeParse({ ...validFocusNote, sections }).success).toBe(false);
   });
 
-  it("requires three to five bullets with at least two highlights per bullet", () => {
+  it("requires three to five bullets with at least three highlights per bullet after repair", () => {
     const spec = getSpec("focus-note");
+    if (!spec.strict) throw new Error("Missing strict Focus Note specification");
     const oneHighlight = "<ul><li><mark>One phrase</mark> is highlighted but another is not.</li><li><mark>Two</mark> and <mark>three</mark>.</li><li><mark>Four</mark> and <mark>five</mark>.</li></ul>";
-    expect(spec.schema.safeParse({ ...validFocusNote, sections: [{ ...section("Details"), body: oneHighlight }, ...validFocusNote.sections.slice(1)] }).success).toBe(false);
+    expect(spec.strict.safeParse({ ...validFocusNote, sections: [{ ...section("Big Idea"), body: oneHighlight }, ...validFocusNote.sections.slice(1)] }).success).toBe(false);
     const sixBullets = `<ul>${Array.from({ length: 6 }, () => "<li><mark>First phrase</mark> and <mark>second phrase</mark>.</li>").join("")}</ul>`;
-    expect(spec.schema.safeParse({ ...validFocusNote, sections: [{ ...section("Details"), body: sixBullets }, ...validFocusNote.sections.slice(1)] }).success).toBe(false);
+    expect(spec.strict.safeParse({ ...validFocusNote, sections: [{ ...section("Big Idea"), body: sixBullets }, ...validFocusNote.sections.slice(1)] }).success).toBe(false);
   });
 
-  it("limits icon explanations to one or two sentences", () => {
+  it("repairs sparse highlights without changing the lesson wording", () => {
     const spec = getSpec("focus-note");
-    const tooLong = { ...section("Details"), interaction: "One sentence. Two sentences. Three sentences." };
-    expect(spec.schema.safeParse({ ...validFocusNote, sections: [tooLong, ...validFocusNote.sections.slice(1)] }).success).toBe(false);
+    if (!spec.strict || !spec.repair) throw new Error("Missing Focus Note repair");
+    const sparse = "<ul><li><mark>Area</mark> depends on both side lengths.</li><li>The perimeter constraint gives y = 20 - x.</li><li>The derivative locates critical points.</li></ul>";
+    const input = { ...validFocusNote, sections: [{ ...section("Big Idea"), body: sparse, interaction: "Details: The equation relates area to width." }, ...validFocusNote.sections.slice(1)] };
+    const repaired = spec.repair(input) as typeof validFocusNote;
+    const result = spec.strict.safeParse(repaired);
+    expect(result.error?.issues).toBeUndefined();
+    expect(result.success).toBe(true);
+    expect(repaired.sections[0]?.body.replace(/<[^>]+>/g, "")).toContain("depends on both side lengths");
+    expect(repaired.sections[0]?.body.match(/<mark\b/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(repaired.sections[0]?.interaction).toBe("The equation relates area to width.");
+  });
+
+  it("limits icon explanations to one or two direct lesson observations", () => {
+    const spec = getSpec("focus-note");
+    if (!spec.strict) throw new Error("Missing strict Focus Note specification");
+    const tooLong = { ...section("Big Idea"), interaction: "One sentence. Two sentences. Three sentences." };
+    expect(spec.strict.safeParse({ ...validFocusNote, sections: [tooLong, ...validFocusNote.sections.slice(1)] }).success).toBe(false);
+    const generic = { ...section("Details"), interaction: "Patterns reveals how the graph repeats." };
+    expect(spec.strict.safeParse({ ...validFocusNote, sections: [validFocusNote.sections[0], generic, ...validFocusNote.sections.slice(2)] }).success).toBe(false);
+  });
+
+  it("rejects malformed number-word equations in lesson prose", () => {
+    const spec = getSpec("focus-note");
+    const malformed = { ...section("Big Idea"), interaction: "The equation equals 1twox - 33." };
+    expect(spec.schema.safeParse({ ...validFocusNote, sections: [malformed, ...validFocusNote.sections.slice(1)] }).success).toBe(false);
+    const misspelled = { ...section("Big Idea"), interaction: "The example uses 1five x squard + four x." };
+    expect(spec.schema.safeParse({ ...validFocusNote, sections: [misspelled, ...validFocusNote.sections.slice(1)] }).success).toBe(false);
   });
 
   it("requires all three higher-level connecting questions", () => {
@@ -103,7 +129,7 @@ describe("Photo Focus Note rules", () => {
   const strict = spec.strict;
   const lessonNote = {
     heading: "Ionic lattice",
-    body: "<mark data-color=\"blue\">Alternating ions</mark> form a grid. <mark data-color=\"blue\">Opposite charges</mark> attract neighboring ions. This structure explains the lesson example.",
+    body: "<mark data-color=\"blue\">Alternating ions</mark> form a grid. <mark data-color=\"blue\">Opposite charges</mark> attract neighboring ions. This <mark data-color=\"blue\">structure</mark> explains the lesson example.",
   };
   const photo = {
     ...validFocusNote,
@@ -123,7 +149,7 @@ describe("Photo Focus Note rules", () => {
     expect(strict.safeParse({ ...photo, lessonNotes: [...photo.lessonNotes, lessonNote] }).success).toBe(false);
   });
 
-  it("requires exactly three sentences and two highlights in every lesson note", () => {
+  it("requires exactly three sentences and three highlights in every lesson note", () => {
     const twoSentences = { heading: "Ionic lattice", body: "<mark>One idea</mark> is here. <mark>Another idea</mark> follows." };
     expect(strict.safeParse({ ...photo, lessonNotes: [twoSentences, ...photo.lessonNotes.slice(1)] }).success).toBe(false);
     const oneHighlight = { heading: "Ionic lattice", body: "<mark>One idea</mark> is here. Another idea follows. A third idea finishes it." };
@@ -204,9 +230,13 @@ describe("TRF study draft rules", () => {
     expect(spec.schema.safeParse({ ...validTRF, steps: sixWords }).success).toBe(false);
   });
 
-  it("requires reviewable work instead of an unclear marker", () => {
-    const steps = validTRF.steps.map((step) => ({ ...step, work: "[unclear]" }));
-    expect(spec.schema.safeParse({ ...validTRF, steps }).success).toBe(false);
+  it("requires short, reviewable work instead of unclear markers or overflowing environments", () => {
+    const unclear = validTRF.steps.map((step) => ({ ...step, work: "[unclear]" }));
+    expect(spec.schema.safeParse({ ...validTRF, steps: unclear }).success).toBe(false);
+    const aligned = validTRF.steps.map((step) => ({ ...step, work: "$\\begin{aligned}20-2x&=0\\\\x&=10\\end{aligned}$" }));
+    expect(spec.schema.safeParse({ ...validTRF, steps: aligned }).success).toBe(false);
+    const long = validTRF.steps.map((step) => ({ ...step, work: `$${"x+".repeat(91)}x$` }));
+    expect(spec.schema.safeParse({ ...validTRF, steps: long }).success).toBe(false);
   });
 
   it("does not return fabricated rubric scores or participation", () => {

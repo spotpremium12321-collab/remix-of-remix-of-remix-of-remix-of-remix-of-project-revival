@@ -13,10 +13,12 @@ const ICONS = [
 const S = z.string().min(1);
 const noteProse = S.refine((text) => !/<\/?sub\b/i.test(text) && !/[δΔ]/.test(text), {
   message: 'Use plain note prose without subscript markup or delta symbols.',
+}).refine((text) => !/\b\d+(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)[a-z]*\b|\bsquard\b/i.test(text), {
+  message: 'Use accurate equation notation or clear prose, never malformed number-word hybrids.',
 });
 const sentenceCount = (text: string) => (text.replace(/<[^>]+>/g, ' ').match(/[.!?](?:\s|$)/g) || []).length;
-const highlightedProse = noteProse.refine((text) => (text.match(/<mark\b/gi) || []).length >= 2, {
-  message: 'Highlight at least two important phrases in each lesson note.',
+const highlightedProse = noteProse.refine((text) => (text.match(/<mark\b/gi) || []).length >= 3, {
+  message: 'Highlight at least three important phrases in each lesson note.',
 });
 const lessonNoteProse = highlightedProse.refine((text) => sentenceCount(text) === 3, {
   message: 'Use exactly three sentences in each numbered lesson note.',
@@ -24,12 +26,14 @@ const lessonNoteProse = highlightedProse.refine((text) => sentenceCount(text) ==
 const focusBody = noteProse.refine((text) => {
   const bullets = text.match(/<li\b[^>]*>[\s\S]*?<\/li>/gi) || [];
   return bullets.length >= 3 && bullets.length <= 5
-    && bullets.every((bullet) => (bullet.match(/<mark\b/gi) || []).length >= 2);
+    && bullets.every((bullet) => (bullet.match(/<mark\b/gi) || []).length >= 3);
 }, {
-  message: 'Use three to five bullets with at least two highlighted phrases in every bullet.',
+  message: 'Use three to five bullets with at least three highlighted phrases in every bullet.',
 });
 const iconExplanation = noteProse.refine((text) => sentenceCount(text) >= 1 && sentenceCount(text) <= 2, {
   message: 'Explain each icon in one or two sentences.',
+}).refine((text) => !/^\s*(?:Details|Big Ideas?|Patterns?|Unanswered Questions|Rules|Trends)\b/i.test(text), {
+  message: 'Start directly with the lesson observation; the interface supplies the icon label.',
 });
 const summarySchema = z.array(noteProse).length(5).refine(
   (lines) => /^I learned that\b/.test(lines[3] ?? '') && /^I also learned that\b/.test(lines[4] ?? ''),
@@ -57,6 +61,19 @@ const photoMarkupSchema = z.object({
   comments: z.array(z.object({ label: S, text: S, color: z.enum(["blue", "green", "orange", "pink"]) })).length(4),
   summary: summarySchema,
 });
+const focusNoteLooseSchema = z.object({
+  question: noteProse,
+  highLevelQuestions: z.array(noteProse).length(3),
+  sections: z.array(z.object({
+    heading: S, body: noteProse, icon: z.enum(ICONS), interaction: noteProse,
+    page: z.number().int().min(1),
+    x: z.number().min(0).max(90), y: z.number().min(0).max(90),
+    w: z.number().min(5).max(100), h: z.number().min(3).max(80),
+    added: z.boolean(),
+  })).min(4).max(6).refine((sections) => new Set(sections.map((section) => section.icon)).size === sections.length),
+  comments: z.array(z.object({ label: S, text: S, color: z.enum(["blue", "green", "orange", "pink"]) })).length(5),
+  summary: summarySchema,
+});
 const focusNoteSchema = z.object({
   question: noteProse,
   highLevelQuestions: z.array(noteProse).length(3),
@@ -77,9 +94,9 @@ const focusNoteSchema = z.object({
 const photoMarkupLooseSchema = z.object({
   question: noteProse,
   highLevelQuestions: z.array(noteProse).length(3),
-  lessonNotes: z.array(z.object({ heading: S, body: lessonNoteProse })).length(4),
+  lessonNotes: z.array(z.object({ heading: S, body: noteProse })).length(4),
   sections: z.array(z.object({
-    heading: S, body: S, icon: z.enum(ICONS), interaction: iconExplanation,
+    heading: S, body: S, icon: z.enum(ICONS), interaction: noteProse,
     page: z.number(), x: z.number(), y: z.number(), w: z.number(), h: z.number(),
     added: z.boolean(),
   })).min(4).max(6).refine((sections) => new Set(sections.map((section) => section.icon)).size === sections.length),
@@ -88,6 +105,54 @@ const photoMarkupLooseSchema = z.object({
 });
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const stripIconPrefix = (value: unknown) => String(value || '').replace(/^\s*(?:Details|Big Ideas?|Patterns?|Unanswered Questions|Rules|Trends)\s*:?\s*/i, '');
+function ensureHighlights(value: unknown, minimum: number, color: string) {
+  let html = String(value || '');
+  const fill = (body: string) => {
+    let count = (body.match(/<mark\b/gi) || []).length;
+    for (let added = 0; count < minimum && added < minimum; added += 1) {
+      const parts = body.split(/(<[^>]+>)/g);
+      let insideMark = false;
+      let changed = false;
+      for (let index = 0; index < parts.length; index += 1) {
+        const part = parts[index] ?? '';
+        if (/^<mark\b/i.test(part)) { insideMark = true; continue; }
+        if (/^<\/mark>/i.test(part)) { insideMark = false; continue; }
+        if (part.startsWith('<') || insideMark || !/[A-Za-z0-9]/.test(part)) continue;
+        const phrase = part.trim().split(/\s+/).slice(0, 6).join(' ').slice(0, 64).trim();
+        if (!phrase) continue;
+        const start = part.indexOf(phrase);
+        parts[index] = part.slice(0, start) + `<mark data-color="${color}">${phrase}</mark>` + part.slice(start + phrase.length);
+        body = parts.join('');
+        count += 1;
+        changed = true;
+        break;
+      }
+      if (!changed) {
+        const existing = /(<mark\b[^>]*>)([^<]*\s+[^<]*)(<\/mark>)/i.exec(body);
+        if (!existing) break;
+        const words = (existing[2] || '').trim().split(/\s+/);
+        if (words.length < 2) break;
+        const middle = Math.ceil(words.length / 2);
+        const replacement = (existing[1] || '') + words.slice(0, middle).join(' ') + '</mark> '
+          + (existing[1] || '') + words.slice(middle).join(' ') + (existing[3] || '</mark>');
+        body = body.slice(0, existing.index) + replacement + body.slice(existing.index + existing[0].length);
+        count += 1;
+      }
+    }
+    return body;
+  };
+  if (/<li\b/i.test(html)) return html.replace(/(<li\b[^>]*>)([\s\S]*?)(<\/li>)/gi, (_, open, body, close) => open + fill(body) + close);
+  return fill(html);
+}
+export function repairFocusNote(o: any) {
+  const colors = ['yellow', 'blue', 'green', 'pink', 'orange', 'purple'];
+  return { ...o, sections: (o.sections || []).map((section: any, index: number) => ({
+    ...section,
+    interaction: stripIconPrefix(section.interaction),
+    body: ensureHighlights(section.body, 3, colors[index % colors.length] ?? 'yellow'),
+  })) };
+}
 export function repairPhotoMarkup(o: any) {
   const compact = (value: unknown, max: number) => {
     const text = String(value || '').trim();
@@ -104,7 +169,7 @@ export function repairPhotoMarkup(o: any) {
   };
   const sections = (o.sections || []).map((section: any) => ({
     heading: compact(section.heading, 56), body: compact(section.body, 2400),
-    icon: section.icon, interaction: compact(section.interaction, 180),
+    icon: section.icon, interaction: compact(stripIconPrefix(section.interaction), 180),
     page: Math.max(1, Math.round(Number(section.page) || 1)),
     x: fix(section.x, 0, 90), y: fix(section.y, 0, 90),
     w: fix(section.w, 5, 100), h: fix(section.h, 3, 80),
@@ -139,7 +204,7 @@ export function repairPhotoMarkup(o: any) {
   if (!/^I also learned that\b/.test(summary[4] ?? '')) summary[4] = `I also learned that ${(summary[4] || 'the details support the main idea.').replace(/^I (?:also )?(?:learned|can)\b[,:]?\s*/i, '')}`;
   return { question: compact(o.question, 180), sections, comments, summary,
     highLevelQuestions: o.highLevelQuestions,
-    lessonNotes: o.lessonNotes.map((part: any) => ({ heading: compact(part.heading, 56), body: compact(part.body, 2400) })),
+    lessonNotes: o.lessonNotes.map((part: any, index: number) => ({ heading: compact(part.heading, 56), body: ensureHighlights(compact(part.body, 2400), 3, ['yellow', 'blue', 'green', 'pink'][index % 4] ?? 'yellow') })),
   };
 }
 
@@ -155,7 +220,7 @@ const trfSchema = z.object({
     'Use the requested I know / I also know that prefixes.',
   ),
   steps: z.array(z.object({
-    work: S.refine((text) => !/\[unclear\]/i.test(text), 'Provide reviewable work rather than an unclear marker.'),
+    work: S.max(180, 'Keep each work entry compact enough for the Work column.').refine((text) => !/\[unclear\]/i.test(text), 'Provide reviewable work rather than an unclear marker.').refine((text) => !/\\(?:begin|end)\{/i.test(text), 'Use one short equation per step instead of a LaTeX environment.'),
     description: S.refine((text) => {
       const words = text.trim().split(/\s+/).length;
       return words >= 2 && words <= 5;
@@ -198,18 +263,22 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
         strict: photoMarkupSchema,
         prompt: `Create a Photo Focus Note from the uploaded notes for class "${d.subject}", topic "${d.topic}". `
           + 'question: a concise essential question. For a gas production lab using vinegar and tablets, use exactly: How is the volume of gas produced in a vinegar and tablet reaction systematically tested and measured? '
-          + 'sections: 4–6 distinct icons chosen only from Details, Big Idea, Patterns, Unanswered Questions, Rules and Trends; use five whenever the lesson supports five. Each interaction is 1–2 sentences explaining what that icon reveals about the lesson content, never WHERE it appears in the pictures. These are numbered icon explanations, separate from lessonNotes. '
-          + 'lessonNotes: exactly 4 different important lesson parts. Each has a short heading and a body of exactly 3 sentences explaining what was taught and learned, with at least 2 important phrases wrapped in <mark data-color="yellow|green|blue|pink|orange|purple">...</mark>. The interface numbers these 1–4 under Notes and places Icons below them. '
++ 'sections: 4–6 distinct icons chosen only from Details, Big Idea, Patterns, Unanswered Questions, Rules and Trends; use five whenever the lesson supports five. Each interaction is 1–2 sentences that starts directly with the specific lesson observation, such as "The graph shows a repeating increase and decrease." Never begin with an icon name or generic phrasing such as "Patterns reveals"; the interface adds "Patterns: " itself. Never describe WHERE an icon appears in the pictures. These are numbered icon explanations, separate from lessonNotes. '
+           + 'lessonNotes: exactly 4 different important lesson parts. Each has a short heading and a body of exactly 3 sentences explaining what was taught and learned. Highlight generously: wrap at least 3 important phrases per part and at least one in every sentence with <mark data-color="yellow|green|blue|pink|orange|purple">...</mark>. The interface numbers these 1–4 under Notes and places Icons below them. '
+           + 'For math lessons, explain in clear words what each equation, variable, and relationship represents rather than writing a step-by-step solution in prose. Never use malformed number-word hybrids such as "1twox", "1five x squard", or "four x / 2 sqrt". If an exact equation is useful, use short standard notation such as A = x(10 - x), and double-check every coefficient, exponent, and sign. '
           + 'highLevelQuestions: exactly 3 higher-level questions. comments: 4 brief source-grounded observations. summary: exactly 5 distinct sentences; sentences 1–3 summarize the lesson, sentence 4 starts exactly "I learned that", and sentence 5 starts exactly "I also learned that". '
           + 'Use plain prose without subscript markup or Greek/special math symbols: write Ea rather than E with a subscript, and spell out or omit delta rather than using δ. Use only visible content; write [unclear] rather than guessing unreadable source text. Keep valid percentage coordinates for compatibility, but no outlines will be displayed. Set added=true for added information.',
       };
     case 'focus-note':
       return {
-        schema: focusNoteSchema,
+        schema: focusNoteLooseSchema,
+        repair: repairFocusNote,
+        strict: focusNoteSchema,
         prompt: `Create a Focus Note for class "${d.subject}", topic "${d.topic}", based only on the uploaded photos. `
           + 'question: one essential question. For a gas production lab using vinegar and tablets, use exactly: How is the volume of gas produced in a vinegar and tablet reaction systematically tested and measured? '
-          + 'sections: 4–6 sections using distinct icons chosen ONLY from Details, Big Idea, Patterns, Unanswered Questions, Rules and Trends; use five whenever the lesson supports five. Include a short content heading and 3–5 concise bullet points of accurate lesson notes in body using <ul><li>...</li></ul>. Highlight 2–3 important terms or claims in EVERY bullet with <mark data-color="yellow|blue|green|pink|orange|purple">...</mark>, using a different main color per section in order yellow, blue, green, pink, orange, purple. Do not highlight whole paragraphs. '
-          + 'interaction: 1–2 sentences explaining what the icon reveals about the lesson content, never a photo location or revision instruction. Use the canonical icon name in the interface, with Big Idea displayed as Big Ideas. comments: exactly 5 concise explanations; interaction is used for any remaining section. '
++ 'sections: 4–6 sections using distinct icons chosen ONLY from Details, Big Idea, Patterns, Unanswered Questions, Rules and Trends; use five whenever the lesson supports five. Include a short content heading and 3–5 concise bullet points of accurate lesson notes in body using <ul><li>...</li></ul>. Highlight generously: mark 3–5 important terms or claims in EVERY bullet with <mark data-color="yellow|blue|green|pink|orange|purple">...</mark>, using a different main color per section in order yellow, blue, green, pink, orange, purple. Highlight the important content throughout each bullet, but do not highlight whole paragraphs. '
+           + 'interaction: 1–2 sentences starting directly with the specific lesson observation or application, such as "The graph shows a repeating increase and decrease." Never begin with an icon name or generic phrasing such as "Patterns reveals"; the interface adds "Patterns: " itself. Never give a photo location or revision instruction. Use the canonical icon name in the interface, with Big Idea displayed as Big Ideas. comments: exactly 5 concise explanations; interaction is used for any remaining section. '
+           + 'For math lessons, explain in clear words what each equation, variable, and relationship represents rather than writing a step-by-step solution in prose. Never use malformed number-word hybrids such as "1twox", "1five x squard", or "four x / 2 sqrt". If an exact equation is useful, use short standard notation such as A = x(10 - x), and double-check every coefficient, exponent, and sign. '
           + 'highLevelQuestions: exactly 3 thoughtful higher-level questions. summary: exactly 5 concise sentences; sentences 1–3 synthesize the lesson, sentence 4 starts exactly "I learned that", and sentence 5 starts exactly "I also learned that". Do NOT include connection/revision space, an applying-learning activity, or those phase headings. The interface places Source pictures after all notes, then HLQ, then Summary. '
           + 'Use plain prose without subscript markup or Greek/special math symbols: write Ea rather than E with a subscript, and spell out or omit delta rather than using δ. Include source page and valid percentage coordinates for compatibility. Do not invent facts, personal details, measurements or results. Use [unclear] for unreadable source text and added=true for added information.',
       };
@@ -218,10 +287,10 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
         schema: trfSchema,
         prompt: `Prepare an editable TRF STUDY DRAFT for class "${d.subject}", topic "${d.topic}" from the uploaded photos. `
           + `Visible questions: ${JSON.stringify(d.questions || [])}. Student's selected initial question: ${d.initial || ''}. Student's stated confusion: ${d.stuck || ''}. `
-          + 'topic: exactly one or two words (e.g. Optimization). initial: ALWAYS provide a usable question. Choose the easiest equation/calculation question actually present in the source, favoring simple math work such as mole-to-mole conversions for AP Chemistry, unless the student selected another question. If no calculation problem is present use the easiest visible question. If there is no visible question, create the easiest lesson-grounded study question from the topic and visible concepts; never write [unclear] for initial and never invent numerical givens. source: the exact class name followed by " note". question: retain a short internal lesson description for compatibility; no EQ is displayed. '
+          + 'topic: exactly one or two words (e.g. Optimization). initial: ALWAYS provide a usable question. Whenever the source contains any mathematical, chemistry, physics, or other calculation-based lesson content, ALWAYS choose a question that requires visible mathematical work. Prefer the easiest complete worked example, such as mole-to-mole conversions for AP Chemistry or an optimization problem requiring primary and secondary equations, substitution, differentiation, and solving. Only choose a conceptual question when the source contains no calculation-based content anywhere. If there is no visible question, create the easiest lesson-grounded calculation study question from visible concepts without inventing numerical givens; never write [unclear] for initial. source: the exact class name followed by " note". question: retain a short internal lesson description for compatibility; no EQ is displayed. '
           + 'vocabulary: exactly two strings, each a relevant academic word followed by its definition. know: exactly two factual statements, first starting "I know", second "I also know that". Use plain-language sentences for know, vocabulary, and descriptions; keep LaTeX equations only in steps.work. These are suggested statements for student review, not claims of personal participation. '
-          + 'steps: exactly three corresponding work/description pairs. For math/chemistry show correctly solved equations in work, with proper LaTeX inside $...$ for fractions, exponents, subscripts and units, never computer-style raw syntax. For conceptual lessons give concrete reasoning or a diagram description grounded in the notes. Never use [unclear] as work. Each description is exactly 2–5 words, such as "Write area function" or "Differentiate both sides". Double-check calculations; never invent numerical givens. '
-          + 'confusion: preserve the student\'s stated confusion if provided; otherwise suggest a gap to REVIEW, not an invented personal experience. Do not prefix confusion with a question mark. tutorial: a question based on that confusion, different from the initial question, with no EQ label. The interface adds one ! arrow anchored to the work, labels the left column Work: and the right column Steps:, and does not display an EQ or question-mark markers. '
+          + 'steps: exactly three corresponding work/description pairs. For math/chemistry show correctly solved equations in work, with proper LaTeX inside $...$ for fractions, exponents, subscripts and units, never computer-style raw syntax. Keep each work entry compact enough for a narrow column: use exactly one short equation per entry, distribute multi-part work across the three entries, and never use LaTeX environments such as aligned. For conceptual lessons give concrete reasoning or a diagram description grounded in the notes. Never use [unclear] as work. Each description is exactly 2–5 words, such as "Write area function" or "Differentiate both sides". Double-check calculations; never invent numerical givens. '
+          + 'confusion: preserve the student\'s stated confusion if provided; otherwise suggest a gap to REVIEW, not an invented personal experience. Do not prefix confusion with a question mark. tutorial: a question based on that confusion, different from the initial question, with no EQ label. The interface adds ! and ? arrows anchored to the work, labels the left column Work: and the right column Steps:, and does not display an EQ. '
           + 'Do not assign scores, check tutorial participation boxes, claim a tutorial happened, or imitate handwriting. Use [unclear] when missing evidence prevents completion.',
       };
     case 'rewrite':
